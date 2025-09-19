@@ -1,0 +1,342 @@
+// Prisma schema for Nexium RPG Database
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model - represents Discord users
+model User {
+  id          String   @id @default(cuid())
+  discordId   String   @unique
+  username    String
+  level       Int      @default(1)
+  experience  Int      @default(0)
+  credits     Int      @default(1000)
+  energy      Int      @default(100)
+  maxEnergy   Int      @default(100)
+  fuel        Int      @default(100)
+  maxFuel     Int      @default(100)
+  factionStandings Json?    // Array of faction reputation data
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lastActive  DateTime @default(now())
+
+  // Relations
+  ships       Ship[]
+  inventory   InventoryItem[]
+  quests      UserQuest[]
+  achievements UserAchievement[]
+  marketListings MarketListing[]
+  guildMember   GuildMember?
+  ledGuilds    Guild[]          // Add this for leader relation
+  activityLogs ActivityLog[]
+
+  @@map("users")
+}
+
+// Ship model - player starships
+model Ship {
+  id            String     @id @default(cuid())
+  userId        String
+  name          String
+  type          ShipType
+  level         Int        @default(1)
+  experience    Int        @default(0)
+  health        Int
+  maxHealth     Int
+  fuel          Int
+  maxFuel       Int
+  cargoCapacity Int        @default(100)
+  currentCargo  Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  // Relations
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  upgrades      ShipUpgrade[]
+
+  @@map("ships")
+}
+
+// Ship upgrades
+model ShipUpgrade {
+  id       String        @id @default(cuid())
+  shipId   String
+  type     UpgradeType
+  level    Int           @default(1)
+  bonus    Float         @default(0)
+
+  ship     Ship          @relation(fields: [shipId], references: [id], onDelete: Cascade)
+
+  @@unique([shipId, type])
+  @@map("ship_upgrades")
+}
+
+// Sector model - galaxy sectors
+model Sector {
+  id            String     @id @default(cuid())
+  name          String
+  coordinates   Json       // {x, y, z}
+  type          SectorType
+  dangerLevel   Int        @default(1)
+  resources     Json       // Resource array
+  creatures     Json       // Creature array
+  discoveredBy  String?
+  discoveredAt  DateTime?
+  lastVisited   DateTime?
+  visitCount    Int        @default(0)
+
+  @@map("sectors")
+}
+
+// Inventory items
+model InventoryItem {
+  id          String      @id @default(cuid())
+  userId      String
+  itemId      String
+  name        String
+  type        ItemType
+  quantity    Int         @default(1)
+  quality     ItemQuality @default(COMMON)
+  durability  Int?
+  maxDurability Int?
+  metadata    Json?
+  acquiredAt  DateTime    @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("inventory_items")
+}
+
+// Market listings
+model MarketListing {
+  id            String         @id @default(cuid())
+  sellerId      String
+  itemId        String
+  itemName      String
+  quantity      Int
+  pricePerUnit  Float
+  totalPrice    Float
+  listingType   ListingType    @default(SELL)
+  createdAt     DateTime       @default(now())
+  expiresAt     DateTime?
+  isActive      Boolean        @default(true)
+
+  seller        User           @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@map("market_listings")
+}
+
+// Guild system
+model Guild {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  leaderId    String
+  memberCount Int      @default(1)
+  maxMembers  Int      @default(50)
+  level       Int      @default(1)
+  experience  Int      @default(0)
+  treasury    Int      @default(0)
+  reputation  Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  // Relations
+  leader      User       @relation(fields: [leaderId], references: [id])
+  members     GuildMember[]
+
+  @@map("guilds")
+}
+
+model GuildMember {
+  id        String      @id @default(cuid())
+  guildId   String
+  userId    String      @unique
+  role      GuildRole   @default(MEMBER)
+  joinedAt  DateTime    @default(now())
+  contribution Int      @default(0)
+  lastActive DateTime   @default(now())
+
+  guild     Guild       @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@map("guild_members")
+}
+
+// Quest system
+model Quest {
+  id          String     @id @default(cuid())
+  title       String
+  description String
+  type        QuestType
+  objectives  Json       // Quest objectives array
+  rewards     Json       // Quest rewards array
+  timeLimit   Int?       // in seconds
+  prerequisites Json?    // Prerequisites array
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  // Relations
+  userQuests  UserQuest[]
+
+  @@map("quests")
+}
+
+model UserQuest {
+  id        String     @id @default(cuid())
+  userId    String
+  questId   String
+  progress  Json       // Progress data
+  startedAt DateTime   @default(now())
+  completedAt DateTime?
+  isActive  Boolean    @default(true)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quest     Quest      @relation(fields: [questId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questId])
+  @@map("user_quests")
+}
+
+// Achievement system
+model Achievement {
+  id          String     @id @default(cuid())
+  name        String
+  description String
+  category    AchievementCategory
+  icon        String
+  requirements Json      // Requirements array
+  rewards     Json       // Rewards array
+  isHidden    Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+
+  // Relations
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String     @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime   @default(now())
+  progress      Float      @default(0)
+
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+// Activity logging
+model ActivityLog {
+  id        String      @id @default(cuid())
+  userId    String
+  type      ActivityType
+  description String
+  metadata  Json?
+  createdAt DateTime    @default(now())
+
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("activity_logs")
+}
+
+// Enums
+enum ShipType {
+  SCOUT
+  FIGHTER
+  FREIGHTER
+  EXPLORER
+  BATTLECRUISER
+  FLAGSHIP
+}
+
+enum UpgradeType {
+  ENGINE
+  WEAPONS
+  SHIELDS
+  CARGO
+  SENSORS
+}
+
+enum SectorType {
+  EMPTY
+  ASTEROID_FIELD
+  NEBULA
+  PLANETARY_SYSTEM
+  SPACE_STATION
+  WORMHOLE
+  ANOMALY
+}
+
+enum ItemType {
+  RESOURCE
+  WEAPON
+  ARMOR
+  TOOL
+  CONSUMABLE
+  SHIP_PART
+  ARTIFACT
+  COSMETIC
+}
+
+enum ItemQuality {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+  MYTHICAL
+}
+
+enum ListingType {
+  SELL
+  BUY
+}
+
+enum GuildRole {
+  LEADER
+  OFFICER
+  MEMBER
+  RECRUIT
+}
+
+enum QuestType {
+  EXPLORATION
+  COMBAT
+  COLLECTION
+  CRAFTING
+  SOCIAL
+  DAILY
+  WEEKLY
+  ACHIEVEMENT
+}
+
+enum AchievementCategory {
+  EXPLORATION
+  COMBAT
+  ECONOMY
+  CRAFTING
+  SOCIAL
+  COLLECTION
+  SPECIAL
+}
+
+enum ActivityType {
+  EXPLORATION
+  COMBAT
+  MINING
+  CRAFTING
+  TRADING
+  GUILD
+  ACHIEVEMENT
+  QUEST
+}
