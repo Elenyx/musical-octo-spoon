@@ -16,6 +16,8 @@ model User {
   level       Int      @default(1)
   experience  Int      @default(0)
   credits     Int      @default(1000)
+  nexiumCrystals Int   @default(0)  // Primary currency for advanced purchases
+  bank        Int      @default(0)
   energy      Int      @default(100)
   maxEnergy   Int      @default(100)
   fuel        Int      @default(100)
@@ -24,6 +26,7 @@ model User {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   lastActive  DateTime @default(now())
+  lastEnergyRegen DateTime @default(now()) // Track last energy regeneration time
 
   // Relations
   ships       Ship[]
@@ -52,6 +55,9 @@ model Ship {
   maxFuel       Int
   cargoCapacity Int        @default(100)
   currentCargo  Int        @default(0)
+  speed         Int        @default(50)  // Ship movement speed
+  weapons       Int        @default(1)  // Number of weapon slots
+  sensors       Int        @default(50) // Sensor range/detection capability
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 

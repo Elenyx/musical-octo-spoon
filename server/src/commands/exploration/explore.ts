@@ -8,6 +8,8 @@ import { UserRepositoryImpl } from '../../database/repositories/user-repository'
 import { ShipRepositoryImpl } from '../../database/repositories/ship-repository';
 import prisma from '../../database/client';
 import { EMBED_COLORS } from '../../utils/formatters/embed-builder';
+import { formatTimeUntilEnergyRegen, formatEnergyTimerMarkdown } from '../../utils/formatters/time-formatter';
+import { GAME_CONSTANTS } from '../../utils/constants';
 import { logger } from '../../utils/logger';
 
 const userRepository = new UserRepositoryImpl(prisma);
@@ -37,7 +39,8 @@ export const exploreCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+  const { safeDeferReply } = await import('../../utils/interaction-helpers');
+  await safeDeferReply(interaction as any);
 
       const userId = interaction.user.id;
       const x = interaction.options.getInteger('x');
@@ -127,15 +130,25 @@ export const exploreCommand = {
       };
       const discoveries = await DiscoveryEngine.scanSector(sector, gameUser, gameShip);
 
+      // Warn about emoji placeholders
+      const { EMOJIS } = await import('../../utils/constants/emojis');
+      if (EMOJIS.BAR_FILLED?.includes('REPLACE_WITH_ID') || EMOJIS.BAR_EMPTY?.includes('REPLACE_WITH_ID')) {
+        logger.warn('Progress bar emoji placeholders still set in EMOJIS. Replace with real emoji IDs for custom bars.');
+      }
+
       // Create exploration result embed
       const embed = new EmbedBuilder()
         .setTitle(`🛸 Exploring Sector ${sector.name}`)
-        .setDescription(`**Coordinates:** (${coordinates.x}, ${coordinates.y}, ${coordinates.z})\n**Type:** ${sector.type.replace('_', ' ').toUpperCase()}\n**Danger Level:** ${sector.dangerLevel}/10`)
         .setColor(this.getSectorColor(sector.type))
         .setFooter({
-          text: `Energy: ${user.energy}/${user.maxEnergy} | Fuel: ${ship.fuel}/${ship.maxFuel}`,
+          text: `Fuel: ${ship.fuel}/${ship.maxFuel}`,
           iconURL: interaction.user.displayAvatarURL()
         });
+
+      // Base description
+      const baseDesc = `**Coordinates:** (${coordinates.x}, ${coordinates.y}, ${coordinates.z})\n**Type:** ${sector.type.replace('_', ' ').toUpperCase()}\n**Danger Level:** ${sector.dangerLevel}/10`;
+      // Append energy timer markdown to description
+      embed.setDescription(`${baseDesc}\n${formatEnergyTimerMarkdown(user.energy, user.maxEnergy, user.lastEnergyRegen, GAME_CONSTANTS.ENERGY_REGEN_RATE)}`);
 
       // Add sector description
       embed.addFields({

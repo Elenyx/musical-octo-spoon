@@ -48,7 +48,8 @@ export const scanCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+  const { safeDeferReply } = await import('../../utils/interaction-helpers');
+  await safeDeferReply(interaction as any);
 
       const userId = interaction.user.id;
       const x = interaction.options.getInteger('x', true);
@@ -177,16 +178,13 @@ export const scanCommand = {
             .setStyle(ButtonStyle.Secondary)
         );
 
-      await interaction.editReply({
-        embeds: [embed],
-        components: [row]
-      });
+  const { safeEditReply } = await import('../../utils/interaction-helpers');
+  await safeEditReply(interaction as any, { embeds: [embed] });
 
     } catch (error) {
       logger.error('Scan command error:', error);
-      await interaction.editReply({
-        content: '❌ Scan failed. Please try again.'
-      });
+        const { safeEditReply: safeEditReply2 } = await import('../../utils/interaction-helpers');
+        await safeEditReply2(interaction as any, { content: '❌ Scan failed. Please try again.' });
     }
   },
 

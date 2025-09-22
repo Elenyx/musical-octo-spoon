@@ -2,65 +2,74 @@
 // Handles all inventory-related database operations
 
 import { PrismaClient } from '@prisma/client';
-import { InventoryItem, InventoryRepository } from '../../types/database-types';
+import { InventoryItem as DbInventoryItem, InventoryRepository } from '../../types/database-types';
 
 export class InventoryRepositoryImpl implements InventoryRepository {
   constructor(private prisma: PrismaClient) {}
 
-  async findById(id: string): Promise<InventoryItem | null> {
-    return this.prisma.inventoryItem.findUnique({
-      where: { id }
-    });
+  private mapPrismaToInventoryItem(prismaItem: any): DbInventoryItem {
+    return {
+      id: prismaItem.id,
+      userId: prismaItem.userId,
+      itemId: prismaItem.itemId,
+      name: prismaItem.name,
+      type: prismaItem.type,
+      quantity: prismaItem.quantity,
+      quality: prismaItem.quality,
+      durability: prismaItem.durability,
+      maxDurability: prismaItem.maxDurability,
+      metadata: prismaItem.metadata,
+      acquiredAt: prismaItem.acquiredAt,
+    };
   }
 
-  async findAll(): Promise<InventoryItem[]> {
-    return this.prisma.inventoryItem.findMany({
-      orderBy: { acquiredAt: 'desc' }
-    });
+  async findById(id: string): Promise<DbInventoryItem | null> {
+    const res = await this.prisma.inventoryItem.findUnique({ where: { id } });
+    return res ? this.mapPrismaToInventoryItem(res) : null;
   }
 
-  async findByUserId(userId: string): Promise<InventoryItem[]> {
-    return this.prisma.inventoryItem.findMany({
-      where: { userId },
-      orderBy: { acquiredAt: 'desc' }
-    });
+  async findAll(): Promise<DbInventoryItem[]> {
+    const res = await this.prisma.inventoryItem.findMany({ orderBy: { acquiredAt: 'desc' } });
+    return res.map(r => this.mapPrismaToInventoryItem(r));
   }
 
-  async create(data: Partial<InventoryItem>): Promise<InventoryItem> {
+  async findByUserId(userId: string): Promise<DbInventoryItem[]> {
+    const res = await this.prisma.inventoryItem.findMany({ where: { userId }, orderBy: { acquiredAt: 'desc' } });
+    return res.map(r => this.mapPrismaToInventoryItem(r));
+  }
+
+  async create(data: Partial<DbInventoryItem>): Promise<DbInventoryItem> {
     const createData: any = {
-      userId: data.userId!,
-      itemId: data.itemId!,
-      name: data.name!,
-      quantity: data.quantity ?? 1,
-      acquiredAt: data.acquiredAt ?? new Date(),
+      userId: (data as any).userId!,
+      itemId: (data as any).itemId!,
+      name: (data as any).name!,
+      quantity: (data as any).quantity ?? 1,
+      acquiredAt: (data as any).acquiredAt ?? new Date(),
     };
 
-    if (data.type !== undefined) createData.type = data.type;
-    if (data.quality !== undefined) createData.quality = data.quality;
-    if (data.durability !== undefined) createData.durability = data.durability;
-    if (data.maxDurability !== undefined) createData.maxDurability = data.maxDurability;
-    if (data.metadata !== undefined) createData.metadata = data.metadata;
+    if ((data as any).type !== undefined) createData.type = (data as any).type;
+    if ((data as any).quality !== undefined) createData.quality = (data as any).quality;
+    if ((data as any).durability !== undefined) createData.durability = (data as any).durability;
+    if ((data as any).maxDurability !== undefined) createData.maxDurability = (data as any).maxDurability;
+    if ((data as any).metadata !== undefined) createData.metadata = (data as any).metadata;
 
-    return this.prisma.inventoryItem.create({
-      data: createData
-    });
+    const res = await this.prisma.inventoryItem.create({ data: createData });
+    return this.mapPrismaToInventoryItem(res);
   }
 
-  async update(id: string, data: Partial<InventoryItem>): Promise<InventoryItem> {
+  async update(id: string, data: Partial<DbInventoryItem>): Promise<DbInventoryItem> {
     const updateData: any = {};
 
-    if (data.name !== undefined) updateData.name = data.name;
-    if (data.type !== undefined) updateData.type = data.type;
-    if (data.quantity !== undefined) updateData.quantity = data.quantity;
-    if (data.quality !== undefined) updateData.quality = data.quality;
-    if (data.durability !== undefined) updateData.durability = data.durability;
-    if (data.maxDurability !== undefined) updateData.maxDurability = data.maxDurability;
-    if (data.metadata !== undefined) updateData.metadata = data.metadata;
+    if ((data as any).name !== undefined) updateData.name = (data as any).name;
+    if ((data as any).type !== undefined) updateData.type = (data as any).type;
+    if ((data as any).quantity !== undefined) updateData.quantity = (data as any).quantity;
+    if ((data as any).quality !== undefined) updateData.quality = (data as any).quality;
+    if ((data as any).durability !== undefined) updateData.durability = (data as any).durability;
+    if ((data as any).maxDurability !== undefined) updateData.maxDurability = (data as any).maxDurability;
+    if ((data as any).metadata !== undefined) updateData.metadata = (data as any).metadata;
 
-    return this.prisma.inventoryItem.update({
-      where: { id },
-      data: updateData
-    });
+    const res = await this.prisma.inventoryItem.update({ where: { id }, data: updateData });
+    return this.mapPrismaToInventoryItem(res);
   }
 
   async delete(id: string): Promise<void> {
@@ -77,7 +86,7 @@ export class InventoryRepositoryImpl implements InventoryRepository {
     return !!item;
   }
 
-  async addItem(userId: string, item: Omit<InventoryItem, 'id' | 'userId' | 'acquiredAt'>): Promise<InventoryItem> {
+  async addItem(userId: string, item: Omit<DbInventoryItem, 'id' | 'userId' | 'acquiredAt'>): Promise<DbInventoryItem> {
     // Check if item already exists
     const existingItem = await this.prisma.inventoryItem.findFirst({
       where: {
@@ -88,16 +97,12 @@ export class InventoryRepositoryImpl implements InventoryRepository {
 
     if (existingItem) {
       // Update quantity
-      return this.update(existingItem.id, {
-        quantity: existingItem.quantity + item.quantity
-      });
+      const updated = await this.update(existingItem.id, { quantity: existingItem.quantity + (item as any).quantity } as any);
+      return updated;
     } else {
       // Create new item
-      return this.create({
-        userId,
-        ...item,
-        acquiredAt: new Date(),
-      });
+      const created = await this.create({ userId, ...(item as any), acquiredAt: new Date() } as any);
+      return created;
     }
   }
 

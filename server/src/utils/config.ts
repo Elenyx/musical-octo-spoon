@@ -6,8 +6,7 @@ export const CONFIG = {
   DISCORD: {
     get TOKEN() { return process.env.DISCORD_TOKEN || ''; },
     get CLIENT_ID() { return process.env.DISCORD_CLIENT_ID || ''; },
-  // GUILD_ID deprecated: commands now register globally
-  get GUILD_ID() { return process.env.DISCORD_GUILD_ID || ''; },
+    get GUILD_ID() { return process.env.DISCORD_GUILD_ID || ''; }, // Optional: for future guild-specific features
   },
 
   // Database Configuration

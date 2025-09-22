@@ -1,93 +1,116 @@
-// Profile embed components
-// Provides rich embeds for user profiles, stats, and achievements
-
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { User, Ship, InventoryItem, Achievement } from '@/types/game-types';
-import { UserAchievement } from '@/types/database-types';
+import { UserAchievement, UserWithRelations } from '@/types/database-types';
 import { EMBED_COLORS } from '@/utils/formatters/embed-builder';
 import { formatCredits, formatExperience, formatLevel } from '@/utils/formatters/number-formatter';
 import { formatRelativeTime, formatLastActive } from '@/utils/formatters/time-formatter';
 import { logger } from '@/utils/logger';
 
 /**
+ * Extended user type with computed properties for profile display
+ */
+type UserProfileData = UserWithRelations & {
+  // Computed properties
+  avatarUrl?: string;
+  uniqueItems?: number;
+  totalItems?: number;
+  itemsWorth?: number;
+  commandsCount?: number;
+  favoriteCommand?: string | null;
+  pet?: any;
+  showcase?: any;
+  adventures?: any[];
+  experienceToNext?: number;
+  nextLevelReward?: { amount: number };
+  prestige?: number;
+  bundlesCompleted?: number;
+  badgesUnlocked?: number;
+  itemsCollected?: number;
+  wallet?: number;
+  bank?: number;
+  net?: number;
+};
+
+/**
  * Create a user profile overview embed
  */
-export function createUserProfileEmbed(user: User & {
-  ships?: Ship[];
-  achievements?: UserAchievement[];
-  guildName?: string;
-  rank?: number;
-}): EmbedBuilder {
-  const embed = new EmbedBuilder()
-    .setTitle(`👤 ${user.username}'s Profile`)
-    .setColor(getUserColor(user.level))
-    .setDescription(`Level ${user.level} Space Explorer`);
+export function createUserProfileEmbed(user: UserProfileData): EmbedBuilder {
+  // Optional extended properties (kept optional for compatibility)
+  const wallet = user.wallet ?? undefined;
+  const bank = user.bank ?? undefined;
+  const net = user.net ?? undefined;
+  const uniqueItems = user.uniqueItems ?? (user.inventory ? new Set(user.inventory.map(i => i.itemId ?? i.name)).size : 0);
+  const totalItems = user.totalItems ?? (user.inventory?.length ?? 0);
+  const itemsWorth = user.itemsWorth ?? (user.inventory?.reduce((sum, item) => {
+    const worth = (item as any).worth || ((item.metadata as any)?.worth) || 0;
+    return sum + Number(worth);
+  }, 0) ?? 0);
+  const commandsCount = user.commandsCount ?? undefined;
+  const favoriteCommand = user.favoriteCommand ?? undefined;
+  const showcase = user.showcase ?? 'No showcase';
+  const avatarUrl = user.avatarUrl ?? undefined;
 
-  // Basic stats
+  const authorOptions: { name: string; iconURL?: string } = { name: user.username };
+  if (avatarUrl) {
+    authorOptions.iconURL = avatarUrl;
+  }
+
+  const embed = new EmbedBuilder()
+    .setAuthor(authorOptions)
+    .setColor(getUserColor(user.level))
+    .setDescription(`**Level ${formatLevel(user.level)} • ${formatExperience(user.experience)} XP**`)
+    .setTimestamp();
+
+  if (avatarUrl) {
+    try { embed.setThumbnail(avatarUrl); } catch (e) { logger.debug('Invalid avatar URL'); }
+  }
+
+  // Top row: Level | Coins | Items (three columns)
   embed.addFields([
     {
-      name: '📊 Stats',
-      value: [
-        `**Level:** ${formatLevel(user.level)}`,
-        `**Experience:** ${formatExperience(user.experience)}`,
-        `**Credits:** ${formatCredits(user.credits)}`,
-        `**Energy:** ${user.energy}/${user.maxEnergy} ⚡`,
-        `**Fuel:** ${user.fuel}/${user.maxFuel} ⛽`
-      ].join('\n'),
+      name: 'Level',
+      value:
+        `Level: **${formatLevel(user.level)}**\nExperience: \`${user.experience}/${user.experienceToNext || 100}\`\n${renderProgressBar(user.experience, user.experienceToNext || 100, 5)}`,
       inline: true
     },
     {
-      name: '⏰ Activity',
+      name: 'Coins',
       value: [
-        `**Last Active:** ${formatLastActive(user.lastActive)}`,
-        `**Member Since:** ${formatRelativeTime(user.createdAt)}`,
-        user.rank ? `**Rank:** #${user.rank}` : ''
+        wallet !== undefined ? `Wallet: **${formatCredits(wallet)}**` : `Credits: **${formatCredits(user.credits)}**`,
+        bank !== undefined ? `Bank: \`${formatCredits(bank)}\`` : undefined,
+        net !== undefined ? `Net: \`${formatCredits(net)}\`` : undefined
       ].filter(Boolean).join('\n'),
+      inline: true
+    },
+    {
+      name: 'Items',
+      value: [
+        `Unique: **${uniqueItems}**`,
+        `Total: \`${totalItems}\``,
+        `Worth: \`${formatCredits(itemsWorth)}\``
+      ].filter(Boolean).join('\n') || 'No items',
       inline: true
     }
   ]);
 
-  // Ship information
-  if (user.ships && user.ships.length > 0) {
-    const primaryShip = user.ships[0]; // Assume first ship is primary
-    if (primaryShip) {
-      embed.addFields({
-        name: '🚀 Primary Ship',
-        value: [
-          `**Name:** ${primaryShip.name}`,
-          `**Type:** ${primaryShip.type}`,
-          `**Level:** ${primaryShip.level}`,
-          `**Health:** ${primaryShip.health}/${primaryShip.maxHealth} ❤️`,
-          `**Cargo:** ${primaryShip.currentCargo}/${primaryShip.cargoCapacity} 📦`
-        ].join('\n'),
-        inline: false
-      });
+  // Second row: Commands | Showcase
+  embed.addFields([
+    {
+      name: 'Commands',
+      value: [
+        `Total: **${commandsCount ?? 0}**`,
+        favoriteCommand ? `Favorite: \`${favoriteCommand}\`` : undefined
+      ].filter(Boolean).join('\n') || 'No commands used',
+      inline: true
+    },
+    {
+      name: 'Showcase',
+      value: showcase || 'No showcase',
+      inline: true
     }
-  }
+  ]);
 
-  // Guild information
-  if (user.guildName) {
-    embed.addFields({
-      name: '🏰 Guild',
-      value: `**${user.guildName}**`,
-      inline: true
-    });
-  }
-
-  // Achievement summary
-  if (user.achievements && user.achievements.length > 0) {
-    const completedCount = user.achievements.filter(a => a.unlockedAt).length;
-    embed.addFields({
-      name: '🏆 Achievements',
-      value: `**${completedCount}/${user.achievements.length}** completed`,
-      inline: true
-    });
-  }
-
-  embed.setFooter({
-    text: 'Use profile commands to view detailed information',
-    iconURL: 'https://cdn.discordapp.com/emojis/profile.webp'
-  });
+  embed.setFooter({ text: `Nexium • Profile • ${user.username}` });
 
   return embed;
 }
@@ -397,6 +420,35 @@ function getUserColor(level: number): number {
   if (level >= 20) return EMBED_COLORS.RARITY_RARE;
   if (level >= 10) return EMBED_COLORS.RARITY_UNCOMMON;
   return EMBED_COLORS.RARITY_COMMON;
+}
+
+// Render a simple text progress bar using block characters
+function renderProgressBar(current: number, max: number, length: number = 10): string {
+  const safeMax = Math.max(1, max || 1);
+  const ratio = Math.max(0, Math.min(1, current / safeMax));
+  const filled = Math.round(ratio * length);
+  const empty = length - filled;
+  const bar = '▰'.repeat(filled) + '▱'.repeat(Math.max(0, empty));
+  const percent = Math.round(ratio * 100);
+  return `${bar} ${percent}%`;
+}
+
+// Render adventure summary compactly
+function renderAdventureSummary(adventures: Array<any>): string {
+  if (!Array.isArray(adventures) || adventures.length === 0) return 'No adventure progress';
+
+  // Show up to 9 adventures in compact 3-column style using newline groups
+  const items = adventures.slice(0, 9).map(a => {
+    const name = a.name || a.title || 'Unknown';
+    const stats = [] as string[];
+    if (typeof a.won === 'number') stats.push(`Won: ${a.won}`);
+    if (typeof a.lost === 'number') stats.push(`Lost: ${a.lost}`);
+    if (typeof a.deaths === 'number') stats.push(`Deaths: ${a.deaths}`);
+    if (typeof a.coins === 'number') stats.push(`Coins: ${formatCredits(a.coins)}`);
+    return `**${name}**\n${stats.join(' • ') || 'No data'}`;
+  });
+
+  return items.join('\n\n');
 }
 
 function getShipColor(type: string): number {

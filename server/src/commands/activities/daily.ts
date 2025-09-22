@@ -50,7 +50,14 @@ export const dailyCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+      // Defer immediately to avoid timeout
+      await interaction.deferReply().catch(error => {
+        if (error.code === 10062) {
+          // Interaction expired, can't respond
+          return;
+        }
+        throw error;
+      });
 
       const discordId = interaction.user.id;
       const username = interaction.user.username;
@@ -77,7 +84,7 @@ export const dailyCommand = {
       );
 
       // Calculate daily mission progress
-      const missionProgress = this.calculateMissionProgress(todaysActivities);
+      const missionProgress = calculateMissionProgress(todaysActivities);
 
       // Check if all missions are completed
       const allCompleted = Object.values(missionProgress).every(mission => mission.current >= mission.target);
@@ -99,7 +106,7 @@ export const dailyCommand = {
       Object.entries(missionProgress).forEach(([type, progress]) => {
         const mission = DAILY_MISSIONS[type as keyof typeof DAILY_MISSIONS];
         const completed = progress.current >= progress.target;
-        const progressBar = this.createProgressBar(progress.current, progress.target);
+        const progressBar = createProgressBar(progress.current, progress.target);
 
         embed.addFields({
           name: `${completed ? '✅' : '⏳'} ${mission.name}`,
@@ -109,7 +116,7 @@ export const dailyCommand = {
       });
 
       // Add total rewards field
-      const totalRewards = this.calculateTotalRewards(missionProgress);
+      const totalRewards = calculateTotalRewards(missionProgress);
       embed.addFields({
         name: '💰 Total Rewards',
         value: `${totalRewards.credits} credits, ${totalRewards.experience} XP`,
@@ -133,133 +140,137 @@ export const dailyCommand = {
       await interaction.editReply({
         embeds: [embed],
         components: [row]
+      }).catch(error => {
+        if (error.code === 10062) {
+          // Interaction expired, can't respond
+          return;
+        }
+        throw error;
       });
 
     } catch (error) {
       logger.error('Daily command error:', error);
       try {
-        if (interaction.deferred && !interaction.replied) {
-          await interaction.editReply({
-            content: '❌ Failed to load daily missions. Please try again.'
-          });
-        } else if (!interaction.replied && !interaction.deferred) {
-          await interaction.reply({
-            content: '❌ Failed to load daily missions. Please try again.',
-            flags: 64 // ephemeral
-          });
-        }
-      } catch (replyError: any) {
-        // Silently ignore reply errors for expired interactions
-        if (replyError.code !== 10062 && replyError.code !== 40060) {
+        await interaction.editReply({
+          content: '❌ Failed to load daily missions. Please try again.'
+        }).catch(replyError => {
+          if (replyError.code === 10062) {
+            // Interaction expired, can't respond
+            return;
+          }
           logger.error('Failed to send daily error response:', replyError);
-        }
+        });
+      } catch (outerError) {
+        logger.error('Failed to handle daily command error:', outerError);
       }
-    }
-  },
-
-  calculateMissionProgress(activities: any[]): Record<string, { current: number; target: number }> {
-    const progress = {
-      exploration: { current: 0, target: DAILY_MISSIONS.exploration.target },
-      mining: { current: 0, target: DAILY_MISSIONS.mining.target },
-      crafting: { current: 0, target: DAILY_MISSIONS.crafting.target },
-      trading: { current: 0, target: DAILY_MISSIONS.trading.target }
-    };
-
-    activities.forEach(activity => {
-      switch (activity.type) {
-        case 'EXPLORATION':
-          progress.exploration.current++;
-          break;
-        case 'MINING':
-          progress.mining.current++;
-          break;
-        case 'CRAFTING':
-          progress.crafting.current++;
-          break;
-        case 'TRADING':
-          progress.trading.current++;
-          break;
-      }
-    });
-
-    return progress;
-  },
-
-  createProgressBar(current: number, target: number): string {
-    const percentage = Math.min(current / target, 1);
-    const filled = Math.round(percentage * 10);
-    const empty = 10 - filled;
-
-    return '█'.repeat(filled) + '░'.repeat(empty);
-  },
-
-  calculateTotalRewards(progress: Record<string, { current: number; target: number }>): { credits: number; experience: number } {
-    let totalCredits = 0;
-    let totalExperience = 0;
-
-    Object.entries(progress).forEach(([type, prog]) => {
-      if (prog.current >= prog.target) {
-        const mission = DAILY_MISSIONS[type as keyof typeof DAILY_MISSIONS];
-        totalCredits += mission.reward.credits;
-        totalExperience += mission.reward.experience;
-      }
-    });
-
-    return { credits: totalCredits, experience: totalExperience };
-  },
-
-  async claimRewards(discordId: string): Promise<{ success: boolean; message: string; rewards?: any }> {
-    try {
-      // Get today's activities
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      const user = await userRepository.findByDiscordId(discordId);
-      if (!user) {
-        return { success: false, message: 'User not found!' };
-      }
-      const internalUserId = user.id;
-
-      const recentActivities = await activityRepository.findByUserId(internalUserId, 100);
-      const todaysActivities = recentActivities.filter(activity =>
-        activity.createdAt >= today
-      );
-
-      const missionProgress = this.calculateMissionProgress(todaysActivities);
-      const allCompleted = Object.values(missionProgress).every(mission => mission.current >= mission.target);
-
-      if (!allCompleted) {
-        return { success: false, message: 'You haven\'t completed all daily missions yet!' };
-      }
-
-      // Calculate rewards
-      const rewards = this.calculateTotalRewards(missionProgress);
-
-      // Update user with rewards
-      await userRepository.update(user.id, {
-        credits: user.credits + rewards.credits,
-        experience: user.experience + rewards.experience
-      });
-
-      // Log activity
-      await activityRepository.create({
-        userId: internalUserId,
-        type: 'ACHIEVEMENT',
-        description: `Completed all daily missions and earned ${rewards.credits} credits and ${rewards.experience} XP`,
-        metadata: { rewards, missions: missionProgress }
-      });
-
-      return {
-        success: true,
-        message: `🎉 Daily missions completed! You earned ${rewards.credits} credits and ${rewards.experience} XP!`,
-        rewards
-      };
-
-    } catch (error) {
-      logger.error('Claim rewards error:', error);
-      return { success: false, message: 'Failed to claim rewards. Please try again.' };
     }
   }
 };
+
+async function claimRewards(discordId: string): Promise<{ success: boolean; message: string; rewards?: any }> {
+  try {
+    // Get today's activities
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const user = await userRepository.findByDiscordId(discordId);
+    if (!user) {
+      return { success: false, message: 'User not found!' };
+    }
+    const internalUserId = user.id;
+
+    const recentActivities = await activityRepository.findByUserId(internalUserId, 100);
+    const todaysActivities = recentActivities.filter(activity =>
+      activity.createdAt >= today
+    );
+
+    const missionProgress = calculateMissionProgress(todaysActivities);
+    const allCompleted = Object.values(missionProgress).every(mission => mission.current >= mission.target);
+
+    if (!allCompleted) {
+      return { success: false, message: 'You haven\'t completed all daily missions yet!' };
+    }
+
+    // Calculate rewards
+    const rewards = calculateTotalRewards(missionProgress);
+
+    // Update user with rewards
+    await userRepository.update(user.id, {
+      credits: user.credits + rewards.credits,
+      experience: user.experience + rewards.experience
+    });
+
+    // Log activity
+    await activityRepository.create({
+      userId: internalUserId,
+      type: 'ACHIEVEMENT',
+      description: `Completed all daily missions and earned ${rewards.credits} credits and ${rewards.experience} XP`,
+      metadata: { rewards, missions: missionProgress }
+    });
+
+    return {
+      success: true,
+      message: `🎉 Daily missions completed! You earned ${rewards.credits} credits and ${rewards.experience} XP!`,
+      rewards
+    };
+
+  } catch (error) {
+    logger.error('Claim rewards error:', error);
+    return { success: false, message: 'Failed to claim rewards. Please try again.' };
+  }
+}
+
+// Export the claimRewards function for use by button handlers
+export { claimRewards, calculateMissionProgress, createProgressBar, calculateTotalRewards };
+
+function calculateMissionProgress(activities: any[]): Record<string, { current: number; target: number }> {
+  const progress = {
+    exploration: { current: 0, target: DAILY_MISSIONS.exploration.target },
+    mining: { current: 0, target: DAILY_MISSIONS.mining.target },
+    crafting: { current: 0, target: DAILY_MISSIONS.crafting.target },
+    trading: { current: 0, target: DAILY_MISSIONS.trading.target }
+  };
+
+  activities.forEach(activity => {
+    switch (activity.type) {
+      case 'EXPLORATION':
+        progress.exploration.current++;
+        break;
+      case 'MINING':
+        progress.mining.current++;
+        break;
+      case 'CRAFTING':
+        progress.crafting.current++;
+        break;
+      case 'TRADING':
+        progress.trading.current++;
+        break;
+    }
+  });
+
+  return progress;
+}
+
+function createProgressBar(current: number, target: number): string {
+  const filled = Math.min(current, target);
+  const empty = target - filled;
+
+  return '▰'.repeat(filled) + '▱'.repeat(empty);
+}
+
+function calculateTotalRewards(progress: Record<string, { current: number; target: number }>): { credits: number; experience: number } {
+  let totalCredits = 0;
+  let totalExperience = 0;
+
+  Object.entries(progress).forEach(([type, prog]) => {
+    if (prog.current >= prog.target) {
+      const mission = DAILY_MISSIONS[type as keyof typeof DAILY_MISSIONS];
+      totalCredits += mission.reward.credits;
+      totalExperience += mission.reward.experience;
+    }
+  });
+
+  return { credits: totalCredits, experience: totalExperience };
+}
 
 export default dailyCommand;

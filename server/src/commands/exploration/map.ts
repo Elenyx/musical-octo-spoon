@@ -47,7 +47,8 @@ export const mapCommand = {
     try {
       // Safely defer the reply with error handling
       try {
-        await interaction.deferReply();
+  const { safeDeferReply } = await import('../../utils/interaction-helpers');
+  await safeDeferReply(interaction as any);
       } catch (deferError: any) {
         // If defer fails (e.g., interaction expired), try to reply directly
         if (deferError.code === 10062) { // Unknown interaction

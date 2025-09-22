@@ -2,21 +2,19 @@
 // Handles all quest-related database operations
 
 import { PrismaClient } from '@prisma/client';
-import { Quest, QuestRepository } from '../../types/database-types';
+import { Quest, QuestRepository, UserQuest } from '../../types/database-types';
 
 export class QuestRepositoryImpl implements QuestRepository {
   constructor(private prisma: PrismaClient) {}
 
   async findById(id: string): Promise<Quest | null> {
-    return this.prisma.quest.findUnique({
-      where: { id }
-    });
+    const quest = await this.prisma.quest.findUnique({ where: { id } });
+    return quest ? this.mapPrismaToQuest(quest) : null;
   }
 
   async findAll(): Promise<Quest[]> {
-    return this.prisma.quest.findMany({
-      orderBy: { createdAt: 'desc' }
-    });
+    const quests = await this.prisma.quest.findMany({ orderBy: { createdAt: 'desc' } });
+    return quests.map(q => this.mapPrismaToQuest(q));
   }
 
   async exists(id: string): Promise<boolean> {
@@ -41,9 +39,8 @@ export class QuestRepositoryImpl implements QuestRepository {
     if (data.timeLimit !== undefined) createData.timeLimit = data.timeLimit;
     if (data.prerequisites !== undefined) createData.prerequisites = data.prerequisites;
 
-    return this.prisma.quest.create({
-      data: createData
-    });
+    const quest = await this.prisma.quest.create({ data: createData });
+    return this.mapPrismaToQuest(quest);
   }
 
   async update(id: string, data: Partial<Quest>): Promise<Quest> {
@@ -58,10 +55,8 @@ export class QuestRepositoryImpl implements QuestRepository {
     if (data.prerequisites !== undefined) updateData.prerequisites = data.prerequisites;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
 
-    return this.prisma.quest.update({
-      where: { id },
-      data: updateData
-    });
+    const quest = await this.prisma.quest.update({ where: { id }, data: updateData });
+    return this.mapPrismaToQuest(quest);
   }
 
   async delete(id: string): Promise<void> {
@@ -73,10 +68,8 @@ export class QuestRepositoryImpl implements QuestRepository {
   async findActiveByUser(userId: string): Promise<Quest[]> {
     // This would require joining with UserQuest table
     // For now, return all active quests
-    return this.prisma.quest.findMany({
-      where: { isActive: true },
-      orderBy: { createdAt: 'desc' }
-    });
+    const quests = await this.prisma.quest.findMany({ where: { isActive: true }, orderBy: { createdAt: 'desc' } });
+    return quests.map(q => this.mapPrismaToQuest(q));
   }
 
   async findCompletedByUser(userId: string): Promise<Quest[]> {
@@ -92,23 +85,17 @@ export class QuestRepositoryImpl implements QuestRepository {
   }
 
   async completeQuest(questId: string): Promise<Quest> {
-    return this.prisma.quest.update({
-      where: { id: questId },
-      data: { isActive: false }
-    });
+    const quest = await this.prisma.quest.update({ where: { id: questId }, data: { isActive: false } });
+    return this.mapPrismaToQuest(quest);
   }
 
   async getUserQuests(userId: string): Promise<any[]> {
-    return this.prisma.userQuest.findMany({
-      where: { userId },
-      include: {
-        quest: true
-      }
-    });
+    const userQuests = await this.prisma.userQuest.findMany({ where: { userId }, include: { quest: true } });
+    return userQuests.map(uq => this.mapPrismaToUserQuest(uq));
   }
 
   async startUserQuest(userId: string, questId: string): Promise<any> {
-    return this.prisma.userQuest.create({
+    const created = await this.prisma.userQuest.create({
       data: {
         userId,
         questId,
@@ -116,42 +103,60 @@ export class QuestRepositoryImpl implements QuestRepository {
         startedAt: new Date(),
         isActive: true,
       },
-      include: {
-        quest: true
-      }
+      include: { quest: true }
     });
+    return this.mapPrismaToUserQuest(created);
   }
 
   async completeUserQuest(userId: string, questId: string): Promise<any> {
-    return this.prisma.userQuest.update({
-      where: {
-        userId_questId: {
-          userId,
-          questId
-        }
-      },
-      data: {
-        completedAt: new Date(),
-        isActive: false,
-      },
-      include: {
-        quest: true
-      }
+    const updated = await this.prisma.userQuest.update({
+      where: { userId_questId: { userId, questId } },
+      data: { completedAt: new Date(), isActive: false },
+      include: { quest: true }
     });
+    return this.mapPrismaToUserQuest(updated);
   }
 
   async findByUser(userId: string): Promise<Quest[]> {
     // This would need to join with user quests, but for now return active quests
-    return this.prisma.quest.findMany({
-      where: { isActive: true },
-      orderBy: { createdAt: 'desc' }
-    });
+    const quests = await this.prisma.quest.findMany({ where: { isActive: true }, orderBy: { createdAt: 'desc' } });
+    return quests.map(q => this.mapPrismaToQuest(q));
   }
 
   async findActive(): Promise<Quest[]> {
-    return this.prisma.quest.findMany({
-      where: { isActive: true },
-      orderBy: { createdAt: 'desc' }
-    });
+    const quests = await this.prisma.quest.findMany({ where: { isActive: true }, orderBy: { createdAt: 'desc' } });
+    return quests.map(q => this.mapPrismaToQuest(q));
+  }
+
+  private mapPrismaToQuest(prismaQuest: any): Quest {
+    return {
+      id: prismaQuest.id,
+      title: prismaQuest.title,
+      description: prismaQuest.description,
+      type: prismaQuest.type,
+      objectives: prismaQuest.objectives,
+      rewards: prismaQuest.rewards,
+      timeLimit: prismaQuest.timeLimit,
+      prerequisites: prismaQuest.prerequisites,
+      isActive: prismaQuest.isActive,
+      createdAt: prismaQuest.createdAt,
+    };
+  }
+
+  private mapPrismaToUserQuest(prismaUQ: any): (UserQuest & { quest?: Quest | undefined }) {
+    const base: UserQuest = {
+      id: prismaUQ.id,
+      userId: prismaUQ.userId,
+      questId: prismaUQ.questId,
+      progress: prismaUQ.progress,
+      startedAt: prismaUQ.startedAt,
+      completedAt: prismaUQ.completedAt,
+      isActive: prismaUQ.isActive,
+    };
+
+    return {
+      ...base,
+      quest: prismaUQ.quest ? this.mapPrismaToQuest(prismaUQ.quest) : undefined
+    };
   }
 }

@@ -6,7 +6,7 @@
 	"scripts": {
 		"build": "rimraf dist && tsc",
 		"start": "node dist/index.js",
-		"dev": "concurrently \"tsc -w\" \"nodemon dist/index.js\"",
+		"dev": "ts-node -r tsconfig-paths/register src/index.ts",
 		"dev:ts": "ts-node -r tsconfig-paths/register src/index.ts",
 		"dev:watch": "nodemon --exec ts-node src/index.ts",
 		"lint": "tsc --noEmit",

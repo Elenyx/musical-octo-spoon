@@ -16,7 +16,7 @@ export class SectorRepositoryImpl implements SectorRepository {
 
   async findAll(): Promise<Sector[]> {
     const sectors = await this.prisma.sector.findMany();
-    return sectors.map(this.mapPrismaToSector);
+    return sectors.map(s => this.mapPrismaToSector(s));
   }
 
   async exists(id: string): Promise<boolean> {
@@ -41,7 +41,7 @@ export class SectorRepositoryImpl implements SectorRepository {
 
     // Additional coordinate checks would be needed in a real implementation
     // For now, this is a simplified version
-    const coords = sector.coordinates as any;
+    const coords = sector.coordinates as { x: number; y: number; z: number };
     if (coords.x === x && coords.y === y && coords.z === z) {
       return this.mapPrismaToSector(sector);
     }
@@ -97,7 +97,7 @@ export class SectorRepositoryImpl implements SectorRepository {
     // In a real scenario, you'd use proper spatial queries or PostGIS
     const sectors = await this.prisma.sector.findMany();
     return sectors
-      .map(this.mapPrismaToSector)
+      .map(s => this.mapPrismaToSector(s))
       .filter(sector => {
         const dx = sector.coordinates.x - x;
         const dy = sector.coordinates.y - y;

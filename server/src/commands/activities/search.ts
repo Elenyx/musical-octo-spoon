@@ -188,7 +188,8 @@ export const searchCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+  const { safeDeferReply } = await import('../../utils/interaction-helpers');
+  await safeDeferReply(interaction as any);
 
   const discordId = interaction.user.id;
   const username = interaction.user.username;

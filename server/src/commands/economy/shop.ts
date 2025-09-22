@@ -31,7 +31,8 @@ export const shopCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+  const { safeDeferReply } = await import('../../utils/interaction-helpers');
+  await safeDeferReply(interaction as any);
 
       const userId = interaction.user.id;
       const selectedShop = interaction.options.getString('shop') || 'general_store';

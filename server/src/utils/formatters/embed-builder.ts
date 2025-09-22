@@ -419,6 +419,38 @@ export function createInfoEmbed(title: string, description: string): EmbedBuilde
     .setColor(EMBED_COLORS.INFO);
 }
 
+/**
+ * Create a guild information embed
+ */
+export function createGuildEmbed(guild: {
+  name: string;
+  description?: string;
+  leader: string;
+  memberCount: number;
+  maxMembers: number;
+  level: number;
+  treasury: number;
+  reputation: number;
+  experience: number;
+  createdAt: Date;
+}): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setTitle(`🏢 ${guild.name}`)
+    .setColor(EMBED_COLORS.GUILD)
+    .setDescription(guild.description || 'A space corporation exploring the galaxy.')
+    .addFields([
+      { name: '👑 Leader', value: guild.leader, inline: true },
+      { name: '👥 Members', value: `${guild.memberCount}/${guild.maxMembers}`, inline: true },
+      { name: '⭐ Level', value: guild.level.toString(), inline: true },
+      { name: '💰 Treasury', value: `${guild.treasury.toLocaleString()} credits`, inline: true },
+      { name: '🏆 Reputation', value: guild.reputation.toString(), inline: true },
+      { name: '📊 Experience', value: `${guild.experience.toLocaleString()} XP`, inline: true }
+    ])
+    .setFooter({ text: `Created ${guild.createdAt.toLocaleDateString()}` });
+
+  return embed;
+}
+
 // Helper functions
 
 function getSectorColor(sectorType: string): ColorResolvable {

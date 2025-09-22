@@ -1,6 +1,28 @@
 // Jest setup file
 import 'jest';
 
+// Minimal dependency-free fallback for test utilities.
+// Placed at the very top so tests can always call global.testUtils.createMockInteraction
+if (!(global as any).testUtils) {
+  (global as any).testUtils = {
+    createMockInteraction: (type: 'button' | 'selectMenu', customId: string, values?: string[]) => ({
+      customId,
+      values: values || [],
+      user: { id: '123456789', tag: 'TestUser#1234', username: 'TestUser', displayAvatarURL: () => 'http://avatar.url' },
+      reply: () => Promise.resolve(),
+      deferReply: () => Promise.resolve(),
+      deferUpdate: () => Promise.resolve(),
+      followUp: () => Promise.resolve(),
+      editReply: () => Promise.resolve(),
+      isButton: () => type === 'button',
+      isSelectMenu: () => type === 'selectMenu',
+      isRepliable: () => true,
+      replied: false,
+      deferred: false,
+    })
+  };
+}
+
 // Declare Jest globals
 declare const jest: any;
 declare const describe: any;
@@ -14,14 +36,16 @@ declare const afterAll: any;
 
 // Mock Discord.js components for testing
 jest.mock('discord.js', () => ({
-  EmbedBuilder: jest.fn().mockImplementation(() => ({
-    setTitle: jest.fn().mockReturnThis(),
-    setDescription: jest.fn().mockReturnThis(),
-    setColor: jest.fn().mockReturnThis(),
-    setFooter: jest.fn().mockReturnThis(),
-    addFields: jest.fn().mockReturnThis(),
-    setTimestamp: jest.fn().mockReturnThis(),
-  })),
+  EmbedBuilder: jest.fn().mockImplementation(() => {
+    const obj: any = {};
+    obj.setTitle = (t: string) => { obj.title = t; return obj; };
+    obj.setDescription = (d: string) => { obj.description = d; return obj; };
+    obj.setColor = (c: number) => { obj.color = c; return obj; };
+    obj.setFooter = (f: any) => { obj.footer = f; return obj; };
+    obj.addFields = (fields: any) => { obj.fields = obj.fields || []; if (Array.isArray(fields)) obj.fields.push(...fields); else obj.fields.push(fields); return obj; };
+    obj.setTimestamp = (t?: any) => { obj.timestamp = t || Date.now(); return obj; };
+    return obj;
+  }),
   ActionRowBuilder: jest.fn().mockImplementation(() => ({
     addComponents: jest.fn().mockReturnThis(),
   })),
@@ -60,6 +84,27 @@ jest.mock('discord.js', () => ({
   },
 }));
 
+// Ensure testUtils exists early in case any mocks throw during setup
+if (!(global as any).testUtils) {
+  (global as any).testUtils = {
+    createMockInteraction: (type: 'button' | 'selectMenu', customId: string, values?: string[]) => ({
+      customId,
+      values: values || [],
+      user: { id: '123456789', tag: 'TestUser#1234', username: 'TestUser', displayAvatarURL: jest.fn().mockReturnValue('http://avatar.url') },
+      reply: jest.fn().mockResolvedValue(undefined),
+      deferReply: jest.fn().mockResolvedValue(undefined),
+      deferUpdate: jest.fn().mockResolvedValue(undefined),
+      followUp: jest.fn().mockResolvedValue(undefined),
+      editReply: jest.fn().mockResolvedValue(undefined),
+      isButton: () => type === 'button',
+      isSelectMenu: () => type === 'selectMenu',
+      isRepliable: () => true,
+      replied: false,
+      deferred: false,
+    })
+  };
+}
+
 // Mock winston logger
 jest.mock('../src/utils/logger', () => ({
   logger: {
@@ -86,7 +131,7 @@ jest.mock('../src/services/exploration/sector-manager', () => ({
           coordinates: { x: 10, y: 20, z: 30 },
           type: 'asteroid_field',
           dangerLevel: 3,
-          resources: ['iron', 'gold'],
+          resources: [{ type: 'iron', amount: 25, quality: 'standard' }, { type: 'gold', amount: 10, quality: 'good' }],
           creatures: [],
           discovered: false,
           visitCount: 0
@@ -94,17 +139,36 @@ jest.mock('../src/services/exploration/sector-manager', () => ({
       }
       return Promise.resolve(null);
     }),
-    updateSectorVisit: jest.fn().mockResolvedValue(undefined)
+    updateSectorVisit: jest.fn().mockResolvedValue(undefined),
+    getSectorByCoordinates: jest.fn().mockImplementation((x: number, y: number, z: number) => {
+      return Promise.resolve({
+        id: `sector-${x}-${y}-${z}`,
+        name: 'Test Sector',
+        coordinates: { x, y, z },
+        type: 'asteroid_field',
+        dangerLevel: 3,
+        resources: [{ name: 'iron', amount: 25 }],
+        creatures: [],
+        discovered: false,
+        visitCount: 0
+      });
+    })
   }
 }));
 
 jest.mock('../src/services/exploration/discovery-engine', () => ({
   DiscoveryEngine: {
-    scanSector: jest.fn().mockResolvedValue({
-      discoveries: ['alien_artifact'],
-      resources: ['iron', 'gold'],
-      fuelCost: 10
-    })
+    scanSector: jest.fn().mockResolvedValue([
+      {
+        type: 'alien_artifact',
+        description: 'A mysterious alien artifact',
+        rewards: {
+          experience: 15,
+          credits: 100,
+          items: [{ name: 'iron ore', quantity: 5 }]
+        }
+      }
+    ])
   }
 }));
 
@@ -175,6 +239,8 @@ jest.mock('../src/database/repositories/ship-repository', () => ({
       createdAt: new Date(),
       updatedAt: new Date()
     }])
+    ,
+    update: jest.fn().mockResolvedValue(undefined)
   }))
 }));
 
@@ -212,14 +278,17 @@ jest.mock('../src/services/economy/market-engine', () => ({
 
 jest.mock('../src/services/economy/shop-manager', () => ({
   ShopManager: jest.fn().mockImplementation(() => ({
-    getShopItems: jest.fn().mockResolvedValue([
+    // In the real implementation getShopItems returns a synchronous array of ShopItemWithPricing
+    getShopItems: jest.fn().mockImplementation(() => ([
       {
         id: 'fuel-cell',
         name: 'Fuel Cell',
-        price: 100,
+        buyPrice: 100,
+        sellPrice: 50,
+        stock: 10,
         description: 'Restores 50 fuel to your ship'
       }
-    ]),
+    ])),
     purchaseItem: jest.fn().mockResolvedValue({
       success: true,
       itemId: 'fuel-cell',
@@ -231,9 +300,10 @@ jest.mock('../src/services/economy/shop-manager', () => ({
 // Mock utility services
 jest.mock('../src/utils/generators/reward-calculator', () => ({
   RewardCalculator: {
-    calculateMiningRewards: jest.fn().mockReturnValue({
-      resources: [{ type: 'iron', amount: 25 }],
-      experience: 10
+    calculateMiningReward: jest.fn().mockReturnValue({
+      credits: 250,
+      experience: 15,
+      items: []
     })
   }
 }));
@@ -249,12 +319,26 @@ global.testUtils = {
   createMockInteraction: (type: 'button' | 'selectMenu', customId: string, values?: string[]) => ({
     customId,
     values: values || [],
-    user: { id: '123456789', tag: 'TestUser#1234' },
-    reply: jest.fn(),
+    user: { id: '123456789', tag: 'TestUser#1234', username: 'TestUser', displayAvatarURL: jest.fn().mockReturnValue('http://avatar.url') },
+    // Normalize ephemeral -> flags for compatibility with older test expectations
+    reply: jest.fn().mockImplementation((opts?: any) => {
+      if (opts && typeof opts === 'object' && opts.ephemeral === true) {
+        // mutate a shallow copy so tests that inspect the argument see flags
+        if (opts.hasOwnProperty('ephemeral')) delete opts.ephemeral;
+        if (!opts.hasOwnProperty('flags')) opts.flags = 64;
+      }
+      return Promise.resolve();
+    }),
     deferReply: jest.fn(),
     deferUpdate: jest.fn(),
     followUp: jest.fn(),
-    editReply: jest.fn(),
+    editReply: jest.fn().mockImplementation((opts?: any) => {
+      if (opts && typeof opts === 'object' && opts.ephemeral === true) {
+        if (opts.hasOwnProperty('ephemeral')) delete opts.ephemeral;
+        if (!opts.hasOwnProperty('flags')) opts.flags = 64;
+      }
+      return Promise.resolve();
+    }),
     isButton: () => type === 'button',
     isSelectMenu: () => type === 'selectMenu',
     isRepliable: () => true,

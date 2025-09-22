@@ -6,6 +6,8 @@ import { UserRepositoryImpl } from '../../database/repositories/user-repository'
 import prisma from '../../database/client';
 import { createUserProfileEmbed, EMBED_COLORS } from '../../utils/formatters/embed-builder';
 import { EMOJIS } from '../../utils/constants/emojis';
+import { formatTimeUntilEnergyRegen, formatEnergyTimerMarkdown } from '../../utils/formatters/time-formatter';
+import { GAME_CONSTANTS } from '../../utils/constants';
 import { logger } from '../../utils/logger';
 
 const userRepository = new UserRepositoryImpl(prisma);
@@ -19,7 +21,16 @@ export const balanceCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+      // Defer immediately to avoid timeout
+      try {
+        await interaction.deferReply();
+      } catch (error: any) {
+        if (error.code === 10062) {
+          // Interaction expired, can't respond
+          return;
+        }
+        throw error;
+      }
 
       const userId = interaction.user.id;
       const username = interaction.user.username;
@@ -34,51 +45,51 @@ export const balanceCommand = {
         logger.info(`Created new user: ${username} (${userId})`);
       }
 
-      // Create balance embed
-      const embed = new EmbedBuilder()
-        .setTitle(`${EMOJIS.balanceProfile} ${username}'s Balance`)
-        .setColor(EMBED_COLORS.ECONOMY)
-        .setDescription('Your current resources and status')
-        .addFields([
-          {
-            name: `${EMOJIS.nexiumCredits} Credits`,
-            value: `${user.credits.toLocaleString()}`,
-            inline: true
-          },
-          {
-            name: `${EMOJIS.energy} Energy`,
-            value: `${user.energy}/${user.maxEnergy}`,
-            inline: true
-          },
-          {
-            name: `${EMOJIS.fuel} Fuel`,
-            value: `${user.fuel}/${user.maxFuel}`,
-            inline: true
-          },
-          {
-            name: `${EMOJIS.levels} Level & XP`,
-            value: `Level ${user.level} (${user.experience.toLocaleString()} XP)`,
-            inline: true
-          },
-          {
-            name: `${EMOJIS.lastActive} Last Active`,
-            value: `<t:${Math.floor(user.lastActive.getTime() / 1000)}:R>`,
-            inline: true
-          }
-        ])
-        .setFooter({
-          text: 'Use /shop to buy items or /market to trade',
-          iconURL: interaction.user.displayAvatarURL()
-        })
-        .setTimestamp();
+      // Warn if emoji placeholders still set
+      if (EMOJIS.BAR_FILLED?.includes('REPLACE_WITH_ID') || EMOJIS.BAR_EMPTY?.includes('REPLACE_WITH_ID')) {
+        logger.warn('Progress bar emoji placeholders still set in EMOJIS. Replace with real emoji IDs for custom bars.');
+      }
 
-      await interaction.editReply({ embeds: [embed] });
+      // Build a polished Embed response
+      const energyBlock = formatEnergyTimerMarkdown(user.energy, user.maxEnergy, user.lastEnergyRegen, GAME_CONSTANTS.ENERGY_REGEN_RATE);
+
+      const embed = new EmbedBuilder()
+        .setAuthor({ name: `${username}'s Balance`, iconURL: interaction.user.displayAvatarURL() })
+        .setColor(EMBED_COLORS.ECONOMY)
+        .addFields(
+          // Top row: Wallet and Bank
+          { name: `${EMOJIS.nexiumCredits} Wallet`, value: `**${user.credits.toLocaleString()}**`, inline: true },
+          { name: `${EMOJIS.nexiumCrystal} Nexium Crystals`, value: `**${user.nexiumCrystals.toLocaleString()}**`, inline: true },
+          { name: '🏦 Bank', value: `**${((user as any).bank ?? 0).toLocaleString()}**`, inline: true },
+          // Energy block spans full width and includes the progress bar and timing info
+          { name: `${EMOJIS.energy} Energy`, value: energyBlock, inline: false },
+          // Fuel on its own inline column
+          { name: `${EMOJIS.fuel} Fuel`, value: `**${user.fuel}/${user.maxFuel}**`, inline: true }
+        )
+        .setFooter({ text: 'Start exploring to earn more credits and resources' });
+
+      await interaction.editReply({ embeds: [embed] }).catch(error => {
+        if ((error as any)?.code === 10062) {
+          // Interaction expired, can't respond
+          return;
+        }
+        throw error;
+      });
 
     } catch (error) {
       logger.error('Balance command error:', error);
-      await interaction.editReply({
-        content: '❌ Failed to retrieve your balance. Please try again.'
-      });
+      if (interaction.deferred) {
+        try {
+          await interaction.followUp({
+            content: '❌ Failed to retrieve your balance. Please try again.',
+            ephemeral: true
+          }).catch(replyError => {
+            logger.error('Failed to send balance error followUp:', replyError);
+          });
+        } catch (outerError) {
+          logger.error('Failed to handle balance command error:', outerError);
+        }
+      }
     }
   }
 };

@@ -3,6 +3,14 @@
 ## Project Overview
 **Nexium RPG** is a comprehensive Discord bot implementing a space-exploration RPG economy system. Built with Node.js, TypeScript, and microservices architecture using Discord.js, Prisma (PostgreSQL), and Redis.
 
+## Always Refer To
+- "C:\Users\lauri\AppData\Roaming\Code\User\prompts\Markdown101.instructions.md"
+- "C:\Users\lauri\AppData\Roaming\Code\User\prompts\DiscordComponentsV2.instructions.md"
+- "C:\Users\lauri\AppData\Roaming\Code\User\prompts\CopilotANDPowerShell.md"
+- `server/docs/MarkdownText101.md` for Markdown syntax
+- `server/docs/PROFILE_STYLE.md` for embed styling
+- `docs/README.md` for feature overviews
+
 ## Architecture Patterns
 
 ### Microservices Structure

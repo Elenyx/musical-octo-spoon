@@ -2,21 +2,19 @@
 // Handles all achievement-related database operations
 
 import { PrismaClient } from '@prisma/client';
-import { Achievement, AchievementRepository } from '../../types/database-types';
+import { Achievement as DbAchievement, AchievementRepository } from '../../types/database-types';
 
 export class AchievementRepositoryImpl implements AchievementRepository {
   constructor(private prisma: PrismaClient) {}
 
-  async findById(id: string): Promise<Achievement | null> {
-    return this.prisma.achievement.findUnique({
-      where: { id }
-    });
+  async findById(id: string): Promise<DbAchievement | null> {
+    const res = await this.prisma.achievement.findUnique({ where: { id } });
+    return res as unknown as DbAchievement | null;
   }
 
-  async findAll(): Promise<Achievement[]> {
-    return this.prisma.achievement.findMany({
-      orderBy: { createdAt: 'desc' }
-    });
+  async findAll(): Promise<DbAchievement[]> {
+    const res = await this.prisma.achievement.findMany({ orderBy: { createdAt: 'desc' } });
+    return res as unknown as DbAchievement[];
   }
 
   async exists(id: string): Promise<boolean> {
@@ -27,7 +25,7 @@ export class AchievementRepositoryImpl implements AchievementRepository {
     return !!achievement;
   }
 
-  async create(data: Partial<Achievement>): Promise<Achievement> {
+  async create(data: Partial<DbAchievement>): Promise<DbAchievement> {
     const createData: any = {
       name: data.name!,
       description: data.description!,
@@ -39,12 +37,11 @@ export class AchievementRepositoryImpl implements AchievementRepository {
       createdAt: data.createdAt ?? new Date(),
     };
 
-    return this.prisma.achievement.create({
-      data: createData
-    });
+    const res = await this.prisma.achievement.create({ data: createData });
+    return res as unknown as DbAchievement;
   }
 
-  async update(id: string, data: Partial<Achievement>): Promise<Achievement> {
+  async update(id: string, data: Partial<DbAchievement>): Promise<DbAchievement> {
     const updateData: any = {};
 
     if (data.name !== undefined) updateData.name = data.name;
@@ -55,10 +52,8 @@ export class AchievementRepositoryImpl implements AchievementRepository {
     if (data.rewards !== undefined) updateData.rewards = data.rewards;
     if (data.isHidden !== undefined) updateData.isHidden = data.isHidden;
 
-    return this.prisma.achievement.update({
-      where: { id },
-      data: updateData
-    });
+    const res = await this.prisma.achievement.update({ where: { id }, data: updateData });
+    return res as unknown as DbAchievement;
   }
 
   async delete(id: string): Promise<void> {
@@ -67,34 +62,18 @@ export class AchievementRepositoryImpl implements AchievementRepository {
     });
   }
 
-  async findByCategory(category: string): Promise<Achievement[]> {
-    return this.prisma.achievement.findMany({
-      where: { category: category as any },
-      orderBy: { createdAt: 'desc' }
-    });
+  async findByCategory(category: string): Promise<DbAchievement[]> {
+    const res = await this.prisma.achievement.findMany({ where: { category: category as any }, orderBy: { createdAt: 'desc' } });
+    return res as unknown as DbAchievement[];
   }
 
   async getUserAchievements(userId: string): Promise<any[]> {
-    return this.prisma.userAchievement.findMany({
-      where: { userId },
-      include: {
-        achievement: true
-      },
-      orderBy: { unlockedAt: 'desc' }
-    });
+    const res = await this.prisma.userAchievement.findMany({ where: { userId }, include: { achievement: true }, orderBy: { unlockedAt: 'desc' } });
+    return res as any[];
   }
 
   async unlockAchievement(userId: string, achievementId: string): Promise<any> {
-    return this.prisma.userAchievement.create({
-      data: {
-        userId,
-        achievementId,
-        unlockedAt: new Date(),
-        progress: 100,
-      },
-      include: {
-        achievement: true
-      }
-    });
+    const res = await this.prisma.userAchievement.create({ data: { userId, achievementId, unlockedAt: new Date(), progress: 100 }, include: { achievement: true } });
+    return res as any;
   }
 }

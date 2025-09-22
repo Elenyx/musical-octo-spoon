@@ -1,8 +1,8 @@
 // Sector manager service
 // Manages sector operations, state, and interactions
 
-import { logger } from '@/utils/logger';
-import { Sector, User, Ship } from '@/types/game-types';
+import { logger } from '../../utils/logger';
+import { Sector, User, Ship } from '../../types/game-types';
 import { UniverseGenerator } from './universe-generator';
 
 export class SectorManager {

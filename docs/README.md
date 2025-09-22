@@ -14,11 +14,12 @@ As a Discord bot developer, here's my vision for **Nexium RPG** - a bot that cou
 - Each "jump" costs fuel but can discover planets, resources, or alien encounters
 - Risk/reward mechanics similar to Dank Memer's adventure system
 
-### ⚡ **Energy-Based Economy**
+### ⚡ **Dual Economy System**
 
-- **Nexium Crystals** as primary currency (instead of coins)
-- **Ship Energy** as the limiting factor for activities (regenerates over time)
-- Multiple resource types: Fuel, Materials, Data Cores, Alien Artifacts
+- **Credits**: General currency earned through exploration and activities
+- **Nexium Crystals**: Premium currency for advanced purchases and upgrades
+- **Energy-Based Activities**: Ship Energy as the limiting factor for activities (regenerates over time)
+- **Multiple Resource Types**: Fuel, Materials, Data Cores, Alien Artifacts
 
 ### 🏆 **Seasonal Events System**
 
@@ -59,11 +60,13 @@ Each season brings:
 
 **Built for Scale from Day One:**
 
-- Microservices architecture using Node.js + TypeScript
-- Redis for caching and real-time data
-- PostgreSQL for persistent user data
-- Docker containers for easy deployment
-- Rate limiting and anti-spam built-in
+- **Database**: PostgreSQL with Prisma ORM and automated migrations
+- **Caching**: Redis for session management and market data
+- **Architecture**: Service layer pattern with repository abstraction
+- **Discord Integration**: Discord.js v14 with Components V2 for rich interactions
+- **TypeScript**: Full type safety with comprehensive interfaces
+- **Testing**: Unit and integration tests with Jest/Bun compatibility
+- **Containerization**: Docker setup for development and deployment
 
 **Monetization Without Pay-to-Win:**
 
@@ -77,6 +80,59 @@ Each season brings:
 > "Dank Memer let you meme your way to riches. Nexium RPG lets you explore your way to galactic domination. Same addictive progression, infinite universe to discover."
 
 The key is taking Dank Memer's proven engagement formulas but applying them to a theme with broader appeal and more storytelling potential. Space exploration is universally fascinating, and the RPG progression gives players clear goals beyond just "number go up."
+
+---
+
+## ✅ CURRENT IMPLEMENTATION STATUS
+
+### **Core Systems Implemented**
+
+#### **🚀 Ship Management System**
+
+- **Ship Commands**: `/upgrade`, `/customize`, `/hangar`, `/ai`, `/repair`
+- **Tier-Based Upgrades**: 4 upgrade tiers per ship type with stat progression
+- **Dual-Currency Costs**: Credits + Nexium Crystals for premium upgrades
+- **Ship Stats**: Health, Speed, Cargo Capacity, Weapons, Sensors
+- **Interactive UI**: Button-based upgrade confirmations with cost previews
+
+#### **💰 Dual Economy System**
+
+- **Credits**: General currency earned through exploration and activities
+- **Nexium Crystals**: Premium currency for advanced purchases and upgrades
+- **Balance Command**: Displays both currencies, energy, fuel, and bank balance
+- **Resource Management**: Energy regeneration, fuel consumption, bank deposits/withdrawals
+
+#### **🏗️ Technical Infrastructure**
+
+- **Database**: PostgreSQL with Prisma ORM, Redis caching
+- **Architecture**: Service layer pattern with repositories and business logic separation
+- **Discord Integration**: Discord.js v14 with Components V2 support
+- **TypeScript**: Full type safety with comprehensive interfaces
+- **Testing**: Unit and integration test suites with Jest/Bun
+
+### **Implemented Commands**
+
+```bash
+/balance     - View credits, nexium crystals, energy, fuel, and bank
+/upgrade     - Upgrade ship to next tier (requires both currencies)
+/explore     - Basic exploration system (framework ready)
+/shop        - NPC shop system (framework ready)
+/market      - Player-driven marketplace (framework ready)
+```
+
+### **Database Schema**
+
+- **User Model**: Credits, Nexium Crystals, Energy, Fuel, Bank, Level, Experience
+- **Ship Model**: Type, Level, Health, Speed, Cargo, Weapons, Sensors, Customizations
+- **Migration System**: Automated schema updates with rollback support
+
+### **Next Development Priorities**
+
+1. **Exploration System**: Procedural universe generation and sector discovery
+2. **Combat System**: PvP and PvE battle mechanics with ship loadouts
+3. **Market System**: Player-driven trading with dynamic pricing
+4. **Social Features**: Guild system and cross-server alliances
+5. **Mini-Games**: Interactive activities for engagement
 
 ---
 
@@ -223,7 +279,7 @@ The key differentiator from Dank Memer is that while Dank Memer is about individ
 │   │   │   ├── hunt.ts        # Hunt space creatures
 │   │   │   └── search.ts      # Search for hidden artifacts
 │   │   ├── 📁 economy/
-│   │   │   ├── balance.ts     # Check nexium crystals
+│   │   │   ├── balance.ts     # Check credits, nexium crystals, energy & fuel
 │   │   │   ├── mine.ts        # Resource extraction
 │   │   │   ├── trade.ts       # Player-to-player trading
 │   │   │   ├── market.ts      # Community market (player crafted items)
@@ -243,7 +299,7 @@ The key differentiator from Dank Memer is that while Dank Memer is about individ
 │   │   │   ├── leaderboard.ts # Rankings
 │   │   │   └── crew.ts        # Hire NPC crew members
 │   │   ├── 📁 ship/
-│   │   │   ├── upgrade.ts     # Ship modifications
+│   │   │   ├── upgrade.ts     # Ship tier upgrades (T1-T4 with dual currency)
 │   │   │   ├── customize.ts   # Cosmetic changes
 │   │   │   ├── hangar.ts      # Ship collection
 │   │   │   ├── ai.ts          # Ship AI companion
@@ -267,7 +323,6 @@ The key differentiator from Dank Memer is that while Dank Memer is about individ
 │   │   │   ├── server.ts      # Server-specific events
 │   │   │   └── community.ts   # Community-driven events
 │   │   ├── 📁 profile/
-│   │   │   ├── stats.ts       # Player statistics
 │   │   │   ├── achievements.ts # Achievement system
 │   │   │   ├── inventory.ts   # Item management
 │   │   │   ├── logbook.ts     # Adventure history
@@ -344,7 +399,7 @@ The key differentiator from Dank Memer is that while Dank Memer is about individ
 │   │   │   ├── reputation-tracker.ts  # Player reputation
 │   │   │   └── crew-management.ts     # NPC crew hiring
 │   │   ├── 📁 ship/
-│   │   │   ├── upgrade-calculator.ts  # Ship stat calculations
+│   │   │   ├── upgrade-calculator.ts  # Ship tier upgrades with dual currency
 │   │   │   ├── customization-engine.ts # Visual modifications
 │   │   │   ├── ai-personality.ts      # Ship AI behavior
 │   │   │   ├── collection-tracker.ts  # Ship collections
@@ -368,8 +423,8 @@ The key differentiator from Dank Memer is that while Dank Memer is about individ
 │   │
 │   ├── 📁 database/          # Database layer
 │   │   ├── 📁 models/        # Prisma schema definitions
-│   │   │   ├── user.ts       # Player data
-│   │   │   ├── ship.ts       # Ship information
+│   │   │   ├── user.ts       # Player data (credits, nexium crystals, energy, fuel)
+│   │   │   ├── ship.ts       # Ship information (tier, stats, customizations)
 │   │   │   ├── sector.ts     # Universe sectors
 │   │   │   ├── guild.ts      # Space corporations
 │   │   │   ├── market.ts     # Market listings
@@ -649,6 +704,21 @@ The key differentiator from Dank Memer is that while Dank Memer is about individ
 - Market manipulation possibilities
 - Auction house for ultra-rares
 
+### Currency System
+
+**Credits:**
+
+- Primary general-purpose currency
+- Earned through exploration, mining, and activities
+- Used for basic purchases, fuel, repairs, and standard upgrades
+
+**Nexium Crystals:**
+
+- Premium currency for advanced features
+- Required for ship tier upgrades and premium customizations
+- Obtained through rare discoveries, special events, and achievements
+- Used for high-value transactions and exclusive content
+
 ### Crafting System (`/craft`)
 
 **Recipe Types:**
@@ -874,6 +944,22 @@ The key differentiator from Dank Memer is that while Dank Memer is about individ
 ═══════════════════════════════════════════════════════════════════════════════════
 
 ## 🚀 SHIP SYSTEMS & CUSTOMIZATION
+
+### Ship Tier Upgrade System (`/upgrade`)
+
+**Implemented Features:**
+
+- **4-Tier Progression**: Each ship type has 4 upgrade tiers (T1 → T2 → T3 → T4)
+- **Stat Scaling**: Health, Speed, Cargo Capacity, Weapons, and Sensors improve with each tier
+- **Dual-Currency Costs**: Credits + Nexium Crystals required for upgrades
+- **Interactive UI**: Button-based confirmation with cost previews and stat comparisons
+- **Ship-Specific Tiers**: Different ship types have unique stat progressions
+
+**Upgrade Costs Example:**
+
+- **Tier 1 → 2**: 5,000 Credits + 10 Nexium Crystals
+- **Tier 2 → 3**: 15,000 Credits + 25 Nexium Crystals
+- **Tier 3 → 4**: 45,000 Credits + 75 Nexium Crystals
 
 ### Ship AI Companions (`/ai`)
 

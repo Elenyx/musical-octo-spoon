@@ -2,21 +2,35 @@
 // Handles all market-related database operations
 
 import { PrismaClient } from '@prisma/client';
-import { MarketListing, MarketRepository } from '../../types/database-types';
+import { MarketListing as DbMarketListing, MarketRepository } from '../../types/database-types';
 
 export class MarketRepositoryImpl implements MarketRepository {
   constructor(private prisma: PrismaClient) {}
 
-  async findById(id: string): Promise<MarketListing | null> {
-    return this.prisma.marketListing.findUnique({
-      where: { id }
-    });
+  private mapPrismaToMarketListing(prismaListing: any): DbMarketListing {
+    return {
+      id: prismaListing.id,
+      sellerId: prismaListing.sellerId,
+      itemId: prismaListing.itemId,
+      itemName: prismaListing.itemName,
+      quantity: prismaListing.quantity,
+      pricePerUnit: prismaListing.pricePerUnit,
+      totalPrice: prismaListing.totalPrice,
+      listingType: prismaListing.listingType,
+      createdAt: prismaListing.createdAt,
+      expiresAt: prismaListing.expiresAt ?? null,
+      isActive: prismaListing.isActive,
+    };
   }
 
-  async findAll(): Promise<MarketListing[]> {
-    return this.prisma.marketListing.findMany({
-      orderBy: { createdAt: 'desc' }
-    });
+  async findById(id: string): Promise<DbMarketListing | null> {
+    const res = await this.prisma.marketListing.findUnique({ where: { id } });
+    return res ? this.mapPrismaToMarketListing(res) : null;
+  }
+
+  async findAll(): Promise<DbMarketListing[]> {
+    const res = await this.prisma.marketListing.findMany({ orderBy: { createdAt: 'desc' } });
+    return res.map(r => this.mapPrismaToMarketListing(r));
   }
 
   async exists(id: string): Promise<boolean> {
@@ -27,7 +41,7 @@ export class MarketRepositoryImpl implements MarketRepository {
     return !!listing;
   }
 
-  async create(data: Partial<MarketListing>): Promise<MarketListing> {
+  async create(data: Partial<DbMarketListing>): Promise<DbMarketListing> {
     const createData: any = {
       sellerId: data.sellerId!,
       itemId: data.itemId!,
@@ -42,12 +56,11 @@ export class MarketRepositoryImpl implements MarketRepository {
 
     if (data.expiresAt !== undefined) createData.expiresAt = data.expiresAt;
 
-    return this.prisma.marketListing.create({
-      data: createData
-    });
+    const res = await this.prisma.marketListing.create({ data: createData });
+    return this.mapPrismaToMarketListing(res);
   }
 
-  async update(id: string, data: Partial<MarketListing>): Promise<MarketListing> {
+  async update(id: string, data: Partial<DbMarketListing>): Promise<DbMarketListing> {
     const updateData: any = {};
 
     if (data.itemName !== undefined) updateData.itemName = data.itemName;
@@ -58,10 +71,8 @@ export class MarketRepositoryImpl implements MarketRepository {
     if (data.expiresAt !== undefined) updateData.expiresAt = data.expiresAt;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
 
-    return this.prisma.marketListing.update({
-      where: { id },
-      data: updateData
-    });
+    const res = await this.prisma.marketListing.update({ where: { id }, data: updateData });
+    return this.mapPrismaToMarketListing(res);
   }
 
   async delete(id: string): Promise<void> {
@@ -70,51 +81,24 @@ export class MarketRepositoryImpl implements MarketRepository {
     });
   }
 
-  async findActiveListings(): Promise<MarketListing[]> {
-    return this.prisma.marketListing.findMany({
-      where: {
-        isActive: true,
-        OR: [
-          { expiresAt: null },
-          { expiresAt: { gt: new Date() } }
-        ]
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+  async findActiveListings(): Promise<DbMarketListing[]> {
+    const res = await this.prisma.marketListing.findMany({ where: { isActive: true, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, orderBy: { createdAt: 'desc' } });
+    return res.map(r => this.mapPrismaToMarketListing(r));
   }
 
-  async findBySeller(sellerId: string): Promise<MarketListing[]> {
-    return this.prisma.marketListing.findMany({
-      where: { sellerId },
-      orderBy: { createdAt: 'desc' }
-    });
+  async findBySeller(sellerId: string): Promise<DbMarketListing[]> {
+    const res = await this.prisma.marketListing.findMany({ where: { sellerId }, orderBy: { createdAt: 'desc' } });
+    return res.map(r => this.mapPrismaToMarketListing(r));
   }
 
-  async findByItemType(itemType: string): Promise<MarketListing[]> {
-    return this.prisma.marketListing.findMany({
-      where: {
-        isActive: true,
-        // This would need to be implemented based on how item types are stored
-        // For now, this is a placeholder
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+  async findByItemType(itemType: string): Promise<DbMarketListing[]> {
+    const res = await this.prisma.marketListing.findMany({ where: { isActive: true }, orderBy: { createdAt: 'desc' } });
+    return res.map(r => this.mapPrismaToMarketListing(r));
   }
 
-  async createListing(listing: Omit<MarketListing, 'id' | 'createdAt'>): Promise<MarketListing> {
-    return this.prisma.marketListing.create({
-      data: {
-        sellerId: listing.sellerId,
-        itemId: listing.itemId,
-        itemName: listing.itemName,
-        quantity: listing.quantity,
-        pricePerUnit: listing.pricePerUnit,
-        totalPrice: listing.totalPrice,
-        listingType: listing.listingType as any,
-        expiresAt: listing.expiresAt,
-        isActive: listing.isActive,
-      }
-    });
+  async createListing(listing: Omit<DbMarketListing, 'id' | 'createdAt'>): Promise<DbMarketListing> {
+    const res = await this.prisma.marketListing.create({ data: { sellerId: listing.sellerId, itemId: listing.itemId, itemName: listing.itemName, quantity: listing.quantity, pricePerUnit: listing.pricePerUnit, totalPrice: listing.totalPrice, listingType: (listing as any).listingType, expiresAt: listing.expiresAt, isActive: listing.isActive } });
+    return this.mapPrismaToMarketListing(res);
   }
 
   async cancelListing(id: string): Promise<void> {
@@ -124,11 +108,9 @@ export class MarketRepositoryImpl implements MarketRepository {
     });
   }
 
-  async expireListing(id: string): Promise<MarketListing> {
-    return this.prisma.marketListing.update({
-      where: { id },
-      data: { isActive: false }
-    });
+  async expireListing(id: string): Promise<DbMarketListing> {
+    const res = await this.prisma.marketListing.update({ where: { id }, data: { isActive: false } });
+    return this.mapPrismaToMarketListing(res);
   }
 
   async getMarketStats(): Promise<any> {
@@ -147,18 +129,13 @@ export class MarketRepositoryImpl implements MarketRepository {
     };
   }
 
-  async findRecentByItem(itemId: string, limit: number): Promise<MarketListing[]> {
-    return this.prisma.marketListing.findMany({
-      where: { itemId },
-      orderBy: { createdAt: 'desc' },
-      take: limit
-    });
+  async findRecentByItem(itemId: string, limit: number): Promise<DbMarketListing[]> {
+    const res = await this.prisma.marketListing.findMany({ where: { itemId }, orderBy: { createdAt: 'desc' }, take: limit });
+    return res.map(r => this.mapPrismaToMarketListing(r));
   }
 
-  async findByItem(itemId: string): Promise<MarketListing[]> {
-    return this.prisma.marketListing.findMany({
-      where: { itemId, isActive: true },
-      orderBy: { createdAt: 'desc' }
-    });
+  async findByItem(itemId: string): Promise<DbMarketListing[]> {
+    const res = await this.prisma.marketListing.findMany({ where: { itemId, isActive: true }, orderBy: { createdAt: 'desc' } });
+    return res.map(r => this.mapPrismaToMarketListing(r));
   }
 }

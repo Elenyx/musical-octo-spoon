@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "public"."ships" ADD COLUMN     "sensors" INTEGER NOT NULL DEFAULT 50,
+ADD COLUMN     "speed" INTEGER NOT NULL DEFAULT 50,
+ADD COLUMN     "weapons" INTEGER NOT NULL DEFAULT 1;

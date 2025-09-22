@@ -7,7 +7,7 @@ import { MarketRepositoryImpl } from '../../database/repositories/market-reposit
 import prisma from '../../database/client';
 import { EMBED_COLORS } from '../../utils/formatters/embed-builder';
 import { logger } from '../../utils/logger';
-import { EMOJIS } from '@/utils/constants/emojis';
+import { EMOJIS } from '../../utils/constants/emojis';
 
 const marketRepository = new MarketRepositoryImpl(prisma);
 const marketEngine = new MarketEngine(marketRepository);
@@ -35,7 +35,8 @@ export const marketCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+  const { safeDeferReply } = await import('../../utils/interaction-helpers');
+  await safeDeferReply(interaction as any);
 
       const itemFilter = interaction.options.getString('item');
       const typeFilter = interaction.options.getString('type');

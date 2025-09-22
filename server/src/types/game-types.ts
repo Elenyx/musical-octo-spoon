@@ -17,6 +17,28 @@ export interface User {
   lastActive: Date;
   preferences: UserPreferences;
   factionStandings?: FactionStanding[];
+  // Extended optional profile fields used by the profile embed
+  experienceToNext?: number;
+  nextLevelReward?: { amount?: number; title?: string } | null;
+  prestige?: number;
+  wallet?: number;
+  bank?: number;
+  net?: number;
+  commandsCount?: number;
+  favoriteCommand?: string | null;
+  pet?: string | null;
+  showcase?: string | null;
+  avatarUrl?: string | null;
+  adventures?: any[];
+  // Expanded aggregate stats
+  totalSectorsExplored?: number;
+  totalResourcesMined?: number;
+  totalCreditsEarned?: number;
+  totalEnemiesDefeated?: number;
+  playtimeHours?: number;
+  bundlesCompleted?: number;
+  badgesUnlocked?: number;
+  itemsCollected?: number;
 }
 
 export interface UserPreferences {

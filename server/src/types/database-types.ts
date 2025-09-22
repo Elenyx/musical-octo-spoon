@@ -9,6 +9,8 @@ export interface User {
   level: number;
   experience: number;
   credits: number;
+  nexiumCrystals: number;
+  bank: number;
   energy: number;
   maxEnergy: number;
   fuel: number;
@@ -17,6 +19,7 @@ export interface User {
   createdAt: Date;
   updatedAt: Date;
   lastActive: Date;
+  lastEnergyRegen: Date;
 }
 
 export interface Ship {
@@ -32,6 +35,9 @@ export interface Ship {
   maxFuel: number;
   cargoCapacity: number;
   currentCargo: number;
+  speed: number;
+  weapons: number;
+  sensors: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -100,6 +106,11 @@ export interface GuildMember {
   joinedAt: Date;
   contribution: number;
   lastActive: Date;
+}
+
+export interface GuildMemberWithRelations extends GuildMember {
+  guild: Guild;
+  user: User;
 }
 
 export interface Quest {
@@ -242,12 +253,23 @@ export interface MarketRepository extends Repository<MarketListing> {
 // Repository interfaces for dependency injection
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
-  findByDiscordId(discordId: string): Promise<User | null>;
   findAll(): Promise<User[]>;
   create(data: Partial<User>): Promise<User>;
   update(id: string, data: Partial<User>): Promise<User>;
   delete(id: string): Promise<void>;
+  exists(id: string): Promise<boolean>;
+  findByDiscordId(discordId: string): Promise<User | null>;
+  updateLastActive(id: string): Promise<void>;
+  getLeaderboard(limit?: number): Promise<User[]>;
   findWithRelations(id: string): Promise<UserWithRelations | null>;
+  findByUsername(username: string): Promise<User | null>;
+  updateCredits(id: string, credits: number): Promise<User>;
+  updateExperience(id: string, experience: number): Promise<User>;
+  getUserWithRelations(id: string): Promise<UserWithRelations | null>;
+  getActiveUsers(hours?: number): Promise<User[]>;
+  updateBank(id: string, bank: number): Promise<User>;
+  depositToBank(id: string, amount: number): Promise<User>;
+  withdrawFromBank(id: string, amount: number): Promise<User>;
 }
 
 export interface ShipRepository {
@@ -277,16 +299,22 @@ export interface SectorRepository {
 
 export interface GuildRepository {
   findById(id: string): Promise<Guild | null>;
-  findByName(name: string): Promise<Guild | null>;
-  findByLeaderId(leaderId: string): Promise<Guild[]>;
   findAll(): Promise<Guild[]>;
+  exists(id: string): Promise<boolean>;
   create(data: Partial<Guild>): Promise<Guild>;
   update(id: string, data: Partial<Guild>): Promise<Guild>;
   delete(id: string): Promise<void>;
-  addMember(guildId: string, userId: string, role?: string): Promise<GuildMember>;
+  findByName(name: string): Promise<Guild | null>;
+  addMember(guildId: string, userId: string, role: string): Promise<GuildMember>;
   removeMember(guildId: string, userId: string): Promise<void>;
+  updateTreasury(guildId: string, amount: number): Promise<Guild>;
+  findByLeaderId(leaderId: string): Promise<Guild[]>;
+  getMembers(guildId: string): Promise<GuildMemberWithRelations[]>;
   updateMemberRole(guildId: string, userId: string, role: string): Promise<GuildMember>;
-  getMembers(guildId: string): Promise<GuildMember[]>;
+  findUserMembership(userId: string): Promise<GuildMemberWithRelations | null>;
+  isUserMember(userId: string, guildId: string): Promise<boolean>;
+  getUserRole(userId: string, guildId: string): Promise<string | null>;
+  getGuildMembers(guildId: string): Promise<GuildMemberWithRelations[]>;
 }
 
 export interface AchievementRepository extends Repository<Achievement> {

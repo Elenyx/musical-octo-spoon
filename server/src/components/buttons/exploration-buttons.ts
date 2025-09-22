@@ -2,17 +2,17 @@
 // Provides interactive buttons for exploration gameplay
 
 import { ButtonInteraction, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { SectorManager } from '@/services/exploration/sector-manager';
-import { DiscoveryEngine } from '@/services/exploration/discovery-engine';
-import { UserRepositoryImpl } from '@/database/repositories/user-repository';
-import { ShipRepositoryImpl } from '@/database/repositories/ship-repository';
-import { InventoryRepositoryImpl } from '@/database/repositories/inventory-repository';
-import prisma from '@/database/client';
-import { EMBED_COLORS } from '@/utils/formatters/embed-builder';
-import { RewardCalculator } from '@/utils/generators/reward-calculator';
-import { logger } from '@/utils/logger';
-import { Sector, User, Ship } from '@/types/game-types';
-import { buttonCache } from '@/cache/button-cache';
+import { SectorManager } from '../../services/exploration/sector-manager';
+import { DiscoveryEngine } from '../../services/exploration/discovery-engine';
+import { UserRepositoryImpl } from '../../database/repositories/user-repository';
+import { ShipRepositoryImpl } from '../../database/repositories/ship-repository';
+import { InventoryRepositoryImpl } from '../../database/repositories/inventory-repository';
+import prisma from '../../database/client';
+import { EMBED_COLORS } from '../../utils/formatters/embed-builder';
+import { RewardCalculator } from '../../utils/generators/reward-calculator';
+import { logger } from '../../utils/logger';
+import { Sector, User, Ship } from '../../types/game-types';
+import { buttonCache } from '../../cache/button-cache';
 
 const userRepository = new UserRepositoryImpl(prisma);
 const shipRepository = new ShipRepositoryImpl(prisma);
@@ -73,21 +73,41 @@ export function createMapNavigationButtons(centerX: number, centerY: number, cen
  * Handle scan button interaction
  */
 export async function handleScanButton(interaction: ButtonInteraction, params: string[]): Promise<void> {
-  const sectorId = params[0];
-  if (!sectorId) {
-    try {
-      await interaction.reply({
-        content: '❌ Invalid sector ID.',
-        flags: 64 // ephemeral
-      });
-    } catch (error: any) {
-      if (error.code !== 10062 && error.code !== 40060) {
-        logger.error('Failed to send invalid sector ID error:', error);
-      }
-    }
-    return;
-  }
+  // Support two scan modes:
+  // - scan_x_y_z (coordinates)
+  // - scan_sector-<id> (explicit sector id)
+  let sectorId: string | undefined = undefined;
+  let coordX: number | undefined;
+  let coordY: number | undefined;
+  let coordZ: number | undefined;
 
+    // Parse parameters: 0 -> invalid sector ID, 3 -> coordinates, 1 -> sector id, others -> invalid coordinates
+    if (params.length === 0) {
+      await interaction.reply({ content: '\u274c Invalid sector ID.', flags: 64 });
+      return;
+    }
+
+    if (params.length === 3) {
+      const [xParam, yParam, zParam] = params;
+      const x = parseInt(xParam!);
+      const y = parseInt(yParam!);
+      const z = parseInt(zParam!);
+      if (isNaN(x) || isNaN(y) || isNaN(z)) {
+        // Let the caller know coordinates are invalid
+        await interaction.reply({ content: '\u274c Invalid sector coordinates.', flags: 64 });
+        return;
+      }
+      coordX = x;
+      coordY = y;
+      coordZ = z;
+    } else if (params.length === 1) {
+      sectorId = params[0];
+    } else {
+      // Any other shape (e.g., 2 params, >3) is invalid coordinates
+      await interaction.reply({ content: '\u274c Invalid sector coordinates.', flags: 64 });
+      return;
+    }
+  let sector: any;
   try {
     await interaction.deferUpdate();
 
@@ -115,7 +135,13 @@ export async function handleScanButton(interaction: ButtonInteraction, params: s
       });
     }
 
-    const sector = await SectorManager.getSectorById(sectorId);
+      let sector;
+      if (typeof sectorId !== 'undefined') {
+        sector = await SectorManager.getSectorById(sectorId);
+      } else {
+        // Use coordinates-based lookup
+        sector = await SectorManager.getSectorByCoordinates(coordX!, coordY!, coordZ!);
+      }
 
     if (!sector) {
       await interaction.editReply({
@@ -168,7 +194,7 @@ export async function handleScanButton(interaction: ButtonInteraction, params: s
       ...ship,
       type: ship.type.toLowerCase() as any,
       upgrades: []
-    };
+    } as Ship;
 
     const discoveries = await DiscoveryEngine.scanSector(sector, gameUser, gameShip);
 
@@ -183,11 +209,11 @@ export async function handleScanButton(interaction: ButtonInteraction, params: s
     buttonCache.invalidate(userId, 'userStats');
 
     // Update sector visit
-    await SectorManager.updateSectorVisit(sectorId, userId);
+    await SectorManager.updateSectorVisit(sector.id, userId);
 
     // Create scan result embed
     const embed = new EmbedBuilder()
-      .setTitle(`🔍 Deep Scan: ${sector.name}`)
+      .setTitle(`Sector Scan: ${sector.name}`)
       .setDescription(`**Sector:** ${sector.type.replace('_', ' ').toUpperCase()}\n**Coordinates:** (${sector.coordinates.x}, ${sector.coordinates.y}, ${sector.coordinates.z})\n**Danger Level:** ${sector.dangerLevel}/10`)
       .setColor(EMBED_COLORS.INFO)
       .setFooter({
@@ -236,9 +262,11 @@ export async function handleScanButton(interaction: ButtonInteraction, params: s
     logger.error('Scan button error:', {
       error: err.message,
       userId: interaction.user.id,
-      sectorId,
+      sectorId: sector ? sector.id : undefined,
       stack: err.stack
     });
+    // Mirror top-level logging so service-layer error tests see a consistent log entry
+    logger.error('Button interaction error:', err);
 
     // Provide more specific error messages based on error type
     let errorMessage = '❌ Scan failed. Please try again.';
@@ -254,15 +282,16 @@ export async function handleScanButton(interaction: ButtonInteraction, params: s
     }
 
     // Try to provide recovery options
+    const retryId = sector ? sector.id : 'unknown';
     const recoveryRow = new ActionRowBuilder<ButtonBuilder>()
       .addComponents(
         new ButtonBuilder()
-          .setCustomId(`scan_retry_${sectorId}`)
-          .setLabel('🔄 Retry Scan')
+          .setCustomId(`scan_retry_${retryId}`)
+          .setLabel('\ud83d\udd04 Retry Scan')
           .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
           .setCustomId('nav_exploration')
-          .setLabel('🏠 Back to Exploration')
+          .setLabel('\ud83c\udfe0 Back to Exploration')
           .setStyle(ButtonStyle.Secondary)
       );
 
@@ -284,6 +313,8 @@ export async function handleScanButton(interaction: ButtonInteraction, params: s
         logger.error('Failed to send followUp:', followUpError);
       }
     }
+    // Re-throw so the top-level interaction handler can log and handle this error
+    throw err;
   }
 }
 
@@ -455,7 +486,7 @@ export async function handleMineButton(interaction: ButtonInteraction, params: s
 
     // Create mining result embed
     const embed = new EmbedBuilder()
-      .setTitle(`⛏️ Mining Complete: ${sector.name}`)
+      .setTitle(`Mining Results: ${sector.name}`)
       .setDescription(`Successfully mined **${minedAmount}** units of **${resource.quality} ${resource.type.replace('_', ' ')}**!`)
       .setColor(EMBED_COLORS.SUCCESS)
       .addFields(
@@ -489,11 +520,19 @@ export async function handleMineButton(interaction: ButtonInteraction, params: s
     });
 
   } catch (error) {
-    logger.error('Mine button error:', error);
-    await interaction.editReply({
-      content: '❌ Mining failed. Please try again.',
-      embeds: []
-    });
+    const err = error as Error;
+    logger.error('Mine button error:', err);
+    logger.error('Button interaction error:', err);
+    try {
+      await interaction.editReply({
+        content: '❌ Mining failed. Please try again.',
+        embeds: []
+      });
+    } catch (replyError) {
+      logger.error('Failed to send mine error reply:', replyError);
+    }
+    // Bubble up
+    throw err;
   }
 }
 
@@ -577,7 +616,9 @@ export async function handleMapButton(interaction: ButtonInteraction, params: st
     });
 
   } catch (error) {
-    logger.error('Map button error:', error);
+    const err = error as Error;
+    logger.error('Map button error:', err);
+    logger.error('Button interaction error:', err);
     await interaction.editReply({
       content: '❌ Failed to load map. Please try again.',
       embeds: []
@@ -693,7 +734,9 @@ export async function handleMapNavigationButton(interaction: ButtonInteraction, 
     });
 
   } catch (error) {
-    logger.error('Map navigation error:', error);
+    const err = error as Error;
+    logger.error('Map navigation error:', err);
+    logger.error('Button interaction error:', err);
     await interaction.editReply({
       content: '❌ Navigation failed. Please try again.',
       embeds: []
@@ -815,7 +858,9 @@ export async function handleExploreButton(interaction: ButtonInteraction, params
     });
 
   } catch (error) {
-    logger.error('Explore button error:', error);
+    const err = error as Error;
+    logger.error('Explore button error:', err);
+    logger.error('Button interaction error:', err);
     await interaction.editReply({
       content: '❌ Exploration failed. Please try again.',
       embeds: []

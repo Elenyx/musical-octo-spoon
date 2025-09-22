@@ -8,6 +8,7 @@ import { InventoryRepositoryImpl } from '../../database/repositories/inventory-r
 import prisma from '../../database/client';
 import { EMBED_COLORS } from '../../utils/formatters/embed-builder';
 import { EMOJIS } from '../../utils/constants/emojis';
+import { claimRewards } from '../../commands/activities/daily';
 import { logger } from '../../utils/logger';
 import { dailyCommand } from '../../commands/activities/daily';
 import { huntCommand } from '../../commands/activities/hunt';
@@ -40,7 +41,7 @@ export async function handleDailyClaimButton(interaction: ButtonInteraction, par
 
   await interaction.deferUpdate();
 
-  const result = await dailyCommand.claimRewards(userId);
+  const result = await claimRewards(userId);
 
   if (result.success) {
     const embed = new EmbedBuilder()

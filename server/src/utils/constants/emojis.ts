@@ -9,6 +9,7 @@ export const EMOJIS = {
   fuel: '<a:Fuel:1418445069064867860>',
   energy: '<a:Energy:1418445058549616751>',
   nexiumCredits: '<a:NEX:1418445149314224268>',
+  nexiumCrystal: '<a:NEXC:1418445149314224269>', // Placeholder - replace with actual crystal emoji ID
   planetarySystem: '<a:Planetary:1418445164258660402>',
   spaceStation: '<a:Station:1418445249994297344>',
   asteroidField: '<a:Asteroid:1418445006154240125>',
@@ -27,6 +28,10 @@ export const EMOJIS = {
   lastActive: '<:LastActive:1418448889438273618>',
   shopProfile: '<:Shop:1418450552899109027>',
   // Add more custom emojis as needed
+  
+  // Progress bar placeholders - replace with your custom emoji IDs if desired
+  BAR_FILLED: '<:D1:1418948256544849954>',
+  BAR_EMPTY: '<:D10:1418948214240841869>',
 
   // Standard Unicode Emojis
   star: '⭐',

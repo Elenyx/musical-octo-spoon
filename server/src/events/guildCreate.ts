@@ -4,9 +4,11 @@
 import { Client, Guild as DiscordGuild } from 'discord.js';
 import { logger } from '../utils/logger';
 import { GuildRepositoryImpl } from '../database/repositories/guild-repository';
+import { UserRepositoryImpl } from '../database/repositories/user-repository';
 import { prisma } from '../database/client';
 
 const guildRepository = new GuildRepositoryImpl(prisma);
+const userRepository = new UserRepositoryImpl(prisma);
 
 export const name = 'guildCreate';
 export const once = false;
@@ -30,11 +32,28 @@ export async function execute(client: Client, guild: DiscordGuild): Promise<void
       return;
     }
 
+    // Ensure guild owner exists as a user
+    const ownerId = guild.ownerId || 'unknown';
+    let owner = await userRepository.findByDiscordId(ownerId);
+    
+    if (!owner) {
+      // Create user record for guild owner
+      owner = await userRepository.create({
+        discordId: ownerId,
+        username: 'Guild Owner', // We'll update this if we get more info
+        credits: 1000,
+        bank: 0,
+        experience: 0,
+        level: 1
+      });
+      logger.info(`👑 Created user record for guild owner: ${ownerId}`);
+    }
+
     // Create new guild record
     const newGuild = await guildRepository.create({
       id: guild.id,
       name: guild.name,
-      leaderId: guild.ownerId || 'unknown',
+      leaderId: owner.id, // Use the database user ID, not Discord ID
       memberCount: guild.memberCount,
       maxMembers: 50, // Default max members
       level: 1,

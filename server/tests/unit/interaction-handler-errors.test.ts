@@ -170,7 +170,8 @@ describe('Interaction Handler Error Scenarios', () => {
       const mockInteraction = global.testUtils.createMockInteraction('button', 'scan_1_2_3');
       mockInteraction.reply.mockRejectedValue(new Error('Discord API Error'));
 
-      await expect(handleButtonInteraction(mockInteraction)).rejects.toThrow('Discord API Error');
+      await handleButtonInteraction(mockInteraction);
+      expect(logger.error).toHaveBeenCalledWith('Button interaction error:', expect.any(Error));
     });
 
     test('should handle select menu reply failures gracefully', async () => {
@@ -178,7 +179,8 @@ describe('Interaction Handler Error Scenarios', () => {
       mockInteraction.values = ['buy_item1_100'];
       mockInteraction.reply.mockRejectedValue(new Error('Discord API Error'));
 
-      await expect(handleSelectMenuInteraction(mockInteraction)).rejects.toThrow('Discord API Error');
+      await handleSelectMenuInteraction(mockInteraction);
+      expect(logger.error).toHaveBeenCalledWith('Select menu interaction error:', expect.any(Error));
     });
 
     test('should handle non-repliable interactions', async () => {

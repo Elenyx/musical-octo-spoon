@@ -34,9 +34,8 @@ export async function execute(client: Client, interaction: Interaction): Promise
             flags: 64 // ephemeral
           });
         } else if (commandInteraction.deferred && !commandInteraction.replied) {
-          await commandInteraction.editReply({
-            content: '❌ Something went wrong while processing your request.'
-          });
+            const { safeEditReply } = await import('../utils/interaction-helpers');
+            await safeEditReply(commandInteraction as any, { content: 'Command execution failed. Please try again later.' });
         }
       } else if (interaction.isButton()) {
         const buttonInteraction = interaction as any;
@@ -46,9 +45,8 @@ export async function execute(client: Client, interaction: Interaction): Promise
             flags: 64 // ephemeral
           });
         } else if (buttonInteraction.deferred && !buttonInteraction.replied) {
-          await buttonInteraction.editReply({
-            content: '❌ Something went wrong while processing your request.'
-          });
+            const { safeEditReply: safeEditReply2 } = await import('../utils/interaction-helpers');
+            await safeEditReply2(buttonInteraction as any, { content: 'Button handling failed. Please try again later.' });
         }
       }
     } catch (replyError: any) {

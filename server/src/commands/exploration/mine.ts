@@ -50,7 +50,8 @@ export const mineCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     try {
-      await interaction.deferReply();
+  const { safeDeferReply } = await import('../../utils/interaction-helpers');
+  await safeDeferReply(interaction as any);
 
       const userId = interaction.user.id;
       const x = interaction.options.getInteger('x', true);
