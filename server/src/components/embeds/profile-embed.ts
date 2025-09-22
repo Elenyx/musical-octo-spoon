@@ -5,6 +5,9 @@ import { EMBED_COLORS } from '@/utils/formatters/embed-builder';
 import { formatCredits, formatExperience, formatLevel } from '@/utils/formatters/number-formatter';
 import { formatRelativeTime, formatLastActive } from '@/utils/formatters/time-formatter';
 import { logger } from '@/utils/logger';
+import { UpgradeCalculator } from '@/services/ship/upgrade-calculator';
+import { ShipRepositoryImpl } from '@/database/repositories/ship-repository';
+import prisma from '@/database/client';
 
 /**
  * Extended user type with computed properties for profile display
@@ -175,10 +178,19 @@ export function createShipDetailsEmbed(ship: Ship & {
   missionsCompleted?: number;
   totalDistance?: number;
 }): EmbedBuilder {
+  const shipRepository = new ShipRepositoryImpl(prisma);
+  const upgradeCalculator = new UpgradeCalculator(shipRepository);
+  
+  const tierInfo = upgradeCalculator.getShipTierInfo(ship.type, ship.level || 1);
+  
   const embed = new EmbedBuilder()
     .setTitle(`🚀 ${ship.name}`)
     .setColor(getShipColor(ship.type))
     .setDescription(`${ship.type} - Level ${ship.level}`);
+
+  if (tierInfo?.imageUrl) {
+    embed.setImage(tierInfo.imageUrl);
+  }
 
   embed.addFields([
     {

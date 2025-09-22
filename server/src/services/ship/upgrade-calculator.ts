@@ -30,6 +30,7 @@ export interface ShipTierInfo {
   stats: ShipTierStats;
   upgradeCost: ShipTierUpgradeCost | null; // null for max tier
   description: string;
+  imageUrl: string;
 }
 
 export class UpgradeCalculator {
@@ -56,7 +57,8 @@ export class UpgradeCalculator {
       tier,
       stats,
       upgradeCost: upgradeCost || null,
-      description: tierData.descriptions[tierIndex] || ''
+      description: tierData.descriptions[tierIndex] || '',
+      imageUrl: tierData.imageUrls[tierIndex] || ''
     };
   }
 
@@ -237,11 +239,13 @@ export class UpgradeCalculator {
     stats: ShipTierStats[];
     upgradeCosts: ShipTierUpgradeCost[];
     descriptions: string[];
+    imageUrls: string[];
   } | null {
     const shipData: Record<string, {
       stats: ShipTierStats[];
       upgradeCosts: ShipTierUpgradeCost[];
       descriptions: string[];
+      imageUrls: string[];
     }> = {
       'SCOUT': {
         stats: [
@@ -251,15 +255,21 @@ export class UpgradeCalculator {
           { health: 160, speed: 110, cargoCapacity: 35, weapons: 2, sensors: 90 }
         ],
         upgradeCosts: [
-          { credits: 500, nexiumCrystals: 10 },
-          { credits: 1200, nexiumCrystals: 25 },
-          { credits: 2500, nexiumCrystals: 50 }
+          { credits: 5000, nexiumCrystals: 10 },
+          { credits: 12000, nexiumCrystals: 25 },
+          { credits: 25000, nexiumCrystals: 50 }
         ],
         descriptions: [
           'Basic scout configuration with standard sensors',
           'Enhanced sensors and minor speed improvements',
           'Advanced evasion systems and additional weapon slot',
           'Elite scanning range and maximum agility'
+        ],
+        imageUrls: [
+          'https://ik.imagekit.io/nexium/Ship/Scout/Scout_Tier_One.png',
+          'https://ik.imagekit.io/nexium/Ship/Scout/Scout_Tier_Two.png',
+          'https://ik.imagekit.io/nexium/Ship/Scout/Scout_Tier_Three.png',
+          'https://ik.imagekit.io/nexium/Ship/Scout/Scout_Tier_Four.png'
         ]
       },
       'FIGHTER': {
@@ -270,15 +280,21 @@ export class UpgradeCalculator {
           { health: 240, speed: 85, cargoCapacity: 24, weapons: 6, sensors: 55 }
         ],
         upgradeCosts: [
-          { credits: 600, nexiumCrystals: 15 },
-          { credits: 1400, nexiumCrystals: 30 },
-          { credits: 3000, nexiumCrystals: 60 }
+          { credits: 6000, nexiumCrystals: 15 },
+          { credits: 14000, nexiumCrystals: 30 },
+          { credits: 30000, nexiumCrystals: 60 }
         ],
         descriptions: [
           'Balanced combat configuration with standard weapons',
           'Reinforced hull and additional weapon systems',
           'Advanced targeting and improved maneuverability',
           'Elite combat suite with maximum firepower'
+        ],
+        imageUrls: [
+          'https://ik.imagekit.io/nexium/Ship/Fighter/Fighter_Tier_One.png',
+          'https://ik.imagekit.io/nexium/Ship/Fighter/Fighter_Tier_Two.png',
+          'https://ik.imagekit.io/nexium/Ship/Fighter/Fighter_Tier_Three.png',
+          'https://ik.imagekit.io/nexium/Ship/Fighter/Fighter_Tier_Four.png'
         ]
       },
       'FREIGHTER': {
@@ -289,15 +305,21 @@ export class UpgradeCalculator {
           { health: 320, speed: 65, cargoCapacity: 175, weapons: 2, sensors: 45 }
         ],
         upgradeCosts: [
-          { credits: 700, nexiumCrystals: 20 },
-          { credits: 1600, nexiumCrystals: 35 },
-          { credits: 3500, nexiumCrystals: 70 }
+          { credits: 7000, nexiumCrystals: 20 },
+          { credits: 16000, nexiumCrystals: 35 },
+          { credits: 35000, nexiumCrystals: 70 }
         ],
         descriptions: [
           'High cargo capacity with basic trade defenses',
           'Expanded cargo holds and minor hull reinforcement',
           'Automated loading systems and defensive upgrades',
           'Maximum cargo efficiency and fleet-grade protection'
+        ],
+        imageUrls: [
+          'https://ik.imagekit.io/nexium/Ship/Freighter/Freighter_Tier_One.png',
+          'https://ik.imagekit.io/nexium/Ship/Freighter/Freighter_Tier_Two.png',
+          'https://ik.imagekit.io/nexium/Ship/Freighter/Freighter_Tier_Three.png',
+          'https://ik.imagekit.io/nexium/Ship/Freighter/Freighter_Tier_Four.png'
         ]
       },
       'EXPLORER': {
@@ -308,15 +330,21 @@ export class UpgradeCalculator {
           { health: 180, speed: 75, cargoCapacity: 70, weapons: 3, sensors: 110 }
         ],
         upgradeCosts: [
-          { credits: 550, nexiumCrystals: 12 },
-          { credits: 1300, nexiumCrystals: 28 },
-          { credits: 2800, nexiumCrystals: 55 }
+          { credits: 5500, nexiumCrystals: 12 },
+          { credits: 13000, nexiumCrystals: 28 },
+          { credits: 28000, nexiumCrystals: 55 }
         ],
         descriptions: [
           'Extended sensor range and exploration-focused design',
           'Improved navigation and artifact detection systems',
           'Wormhole stabilizers and enhanced cargo capacity',
           'Elite exploration suite with maximum discovery potential'
+        ],
+        imageUrls: [
+          'https://ik.imagekit.io/nexium/Ship/Explorer/Explorer_Tier_One.png',
+          'https://ik.imagekit.io/nexium/Ship/Explorer/Explorer_Tier_Two.png',
+          'https://ik.imagekit.io/nexium/Ship/Explorer/Explorer_Tier_Three.png',
+          'https://ik.imagekit.io/nexium/Ship/Explorer/Explorer_Tier_Four.png'
         ]
       },
       'BATTLECRUISER': {
@@ -327,15 +355,21 @@ export class UpgradeCalculator {
           { health: 480, speed: 46, cargoCapacity: 45, weapons: 8, sensors: 65 }
         ],
         upgradeCosts: [
-          { credits: 800, nexiumCrystals: 18 },
-          { credits: 1800, nexiumCrystals: 40 },
-          { credits: 4000, nexiumCrystals: 80 }
+          { credits: 8000, nexiumCrystals: 18 },
+          { credits: 18000, nexiumCrystals: 40 },
+          { credits: 40000, nexiumCrystals: 80 }
         ],
         descriptions: [
           'Heavy armament and tanky build for large operations',
           'Reinforced armor plating and additional turrets',
           'Advanced targeting systems and fleet coordination',
           'Elite siege capabilities and maximum durability'
+        ],
+        imageUrls: [
+          'https://ik.imagekit.io/nexium/Ship/Battlecruiser/Battlecruiser_Tier_One.png',
+          'https://ik.imagekit.io/nexium/Ship/Battlecruiser/Battlecruiser_Tier_Two.png',
+          'https://ik.imagekit.io/nexium/Ship/Battlecruiser/Battlecruiser_Tier_Three.png',
+          'https://ik.imagekit.io/nexium/Ship/Battlecruiser/Battlecruiser_Tier_Four.png'
         ]
       },
       'FLAGSHIP': {
@@ -346,15 +380,21 @@ export class UpgradeCalculator {
           { health: 400, speed: 64, cargoCapacity: 80, weapons: 7, sensors: 85 }
         ],
         upgradeCosts: [
-          { credits: 750, nexiumCrystals: 16 },
-          { credits: 1700, nexiumCrystals: 38 },
-          { credits: 3800, nexiumCrystals: 75 }
+          { credits: 7500, nexiumCrystals: 16 },
+          { credits: 17000, nexiumCrystals: 38 },
+          { credits: 38000, nexiumCrystals: 75 }
         ],
         descriptions: [
           'Command bridge with balanced elite capabilities',
           'Fleet communication upgrades and enhanced command systems',
           'Diplomatic modules and advanced fleet control',
           'Supreme command suite with maximum leadership potential'
+        ],
+        imageUrls: [
+          'https://ik.imagekit.io/nexium/Ship/Flagship/Flagship_Tier_One.png',
+          'https://ik.imagekit.io/nexium/Ship/Flagship/Flagship_Tier_Two.png',
+          'https://ik.imagekit.io/nexium/Ship/Flagship/Flagship_Tier_Three.png',
+          'https://ik.imagekit.io/nexium/Ship/Flagship/Flagship_Tier_Four.png'
         ]
       }
     };

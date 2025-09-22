@@ -82,7 +82,8 @@ export const upgradeCommand = {
       const embed = new EmbedBuilder()
         .setTitle('🚀 Ship Tier Upgrade')
         .setDescription(`Upgrade your **${ship.name}** from Tier ${currentTier} to Tier ${currentTier + 1}`)
-        .setColor(canUpgrade.canUpgrade ? 0x00ff00 : 0xff0000);
+        .setColor(canUpgrade.canUpgrade ? 0x00ff00 : 0xff0000)
+        .setImage(nextTierInfo.imageUrl);
 
       // Current tier stats
       const currentStats = upgradeCalculator.getShipStats(ship.type, currentTier);
