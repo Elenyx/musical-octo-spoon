@@ -295,3 +295,6 @@ user-cache/
 *.backup
 *.old
 *.orig
+
+# Ignore test artifacts
+tests/
